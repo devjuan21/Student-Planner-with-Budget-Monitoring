@@ -2,10 +2,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_folder_panel.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_weekday_selector.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
@@ -68,7 +68,6 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
   Widget build(BuildContext context) {
     final schedulesAsync = ref.watch(schedulesProvider);
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
-    final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final neu = NeumorphicTheme.of(context);
     final selectedDate = _dateForSelectedDay();
@@ -79,32 +78,9 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         Row(
           children: [
             Expanded(
-              child: NeumorphicRecessedBox(
-                borderRadius: 26,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 2,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: TextField(
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: const InputDecoration(
-                          hintText: 'Search schedules...',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 11),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              child: NeumorphicSearchField(
+                hintText: 'Search schedules...',
+                onChanged: (v) => setState(() => _searchQuery = v),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -174,7 +150,7 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               child: CircularProgressIndicator(),
             ),
           ),
-          error: (err, _) => NeumorphicRecessedBox(
+          error: (err, _) => SecondarySurfaceContainer(
             child: Text('Could not load schedules: $err'),
           ),
           data: (allEntries) {

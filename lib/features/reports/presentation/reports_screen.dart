@@ -6,6 +6,7 @@ import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
@@ -113,8 +114,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
                     ),
                   )
                 else ...[
-                  NeumorphicRecessedBox(
-                    borderRadius: 18,
+                  SecondarySurfaceContainer(
                     child: Column(
                       children: [
                         _MetricRow(
@@ -173,16 +173,14 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
           const SizedBox(height: AppSpacing.lg),
 
           // Academic Report
-          NeumorphicOrganicContainer(
-            preset: OrganicRadiusPreset.editorial,
-            padding: const EdgeInsets.all(22),
+          MainSurfaceContainer(
+            organicPreset: OrganicRadiusPreset.editorial,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text('Academic Progress', style: textTheme.titleMedium),
                 const SizedBox(height: AppSpacing.md),
-                NeumorphicRecessedBox(
-                  borderRadius: 18,
+                SecondarySurfaceContainer(
                   child: Column(
                     children: [
                       _MetricRow(

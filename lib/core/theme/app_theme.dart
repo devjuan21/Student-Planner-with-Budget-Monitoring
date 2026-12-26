@@ -74,11 +74,29 @@ abstract final class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       bottomSheetTheme: BottomSheetThemeData(
-        backgroundColor: neumorphic.surfaceColor,
+        backgroundColor: neumorphic.baseColor,
         surfaceTintColor: Colors.transparent,
         shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(NeumorphicSizes.trackRadius),
+          ),
         ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: neumorphic.surfaceColor,
+        selectedColor: neumorphic.accentSoftColor,
+        side: BorderSide(color: neumorphic.borderHighlight, width: 1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(NeumorphicSizes.pillRadius),
+        ),
+        labelStyle: textTheme.labelMedium?.copyWith(
+          color: colorScheme.onSurface,
+        ),
+        secondaryLabelStyle: textTheme.labelMedium?.copyWith(
+          color: neumorphic.accentColor,
+          fontWeight: FontWeight.w600,
+        ),
+        checkmarkColor: neumorphic.accentColor,
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(
         color: neumorphic.accentColor,

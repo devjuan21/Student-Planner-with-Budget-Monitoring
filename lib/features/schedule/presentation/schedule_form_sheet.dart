@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
@@ -51,8 +51,8 @@ Future<void> showScheduleDetailSheet(
     useRootNavigator: true,
     useSafeArea: true,
     builder: (ctx) {
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+      return NeumorphicSheetWrapper(
+        scrollable: false,
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -452,41 +452,38 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
     final textTheme = Theme.of(context).textTheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, bottomInset + 20),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.existing == null
-                    ? 'New Schedule'
-                    : (_isEditingSingleOccurrence
-                          ? 'Edit Single Occurrence'
-                          : 'Edit Schedule'),
-                style: textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Subject / Event Title *',
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Title required' : null,
+    return NeumorphicSheetWrapper(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.existing == null
+                  ? 'New Schedule'
+                  : (_isEditingSingleOccurrence
+                        ? 'Edit Single Occurrence'
+                        : 'Edit Schedule'),
+              style: textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'Subject / Event Title *',
                 ),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Title required' : null,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              DropdownButtonFormField<ScheduleCategory>(
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: DropdownButtonFormField<ScheduleCategory>(
                 initialValue: _category,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Category'),
                 items: [
                   for (final c in ScheduleCategory.values)
@@ -496,82 +493,79 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
                   if (v != null) setState(() => _category = v);
                 },
               ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: NeumorphicPillButton(
-                      label: AppFormatters.formatDate(_date, settings),
-                      icon: Icons.calendar_today_outlined,
-                      onPressed: _pickDate,
-                    ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: NeumorphicPillButton(
+                    label: AppFormatters.formatDate(_date, settings),
+                    icon: Icons.calendar_today_outlined,
+                    onPressed: _pickDate,
                   ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: NeumorphicPillButton(
-                      label:
-                          'Start: ${AppFormatters.formatMinutes(_startMinutes, use24Hour: settings.use24HourTime)}',
-                      onPressed: () => _pickTime(isStart: true),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: NeumorphicPillButton(
-                      label:
-                          'End: ${AppFormatters.formatMinutes(_endMinutes, use24Hour: settings.use24HourTime)}',
-                      onPressed: () => _pickTime(isStart: false),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
-                    child: NeumorphicRecessedBox(
-                      borderRadius: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: TextFormField(
-                        controller: _instructorCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Instructor',
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                  Expanded(
-                    child: NeumorphicRecessedBox(
-                      borderRadius: 18,
-                      padding: const EdgeInsets.symmetric(horizontal: 14),
-                      child: TextFormField(
-                        controller: _locationCtrl,
-                        decoration: const InputDecoration(
-                          labelText: 'Room / Location',
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Description'),
                 ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: NeumorphicPillButton(
+                    label:
+                        'Start: ${AppFormatters.formatMinutes(_startMinutes, use24Hour: settings.use24HourTime)}',
+                    onPressed: () => _pickTime(isStart: true),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: NeumorphicPillButton(
+                    label:
+                        'End: ${AppFormatters.formatMinutes(_endMinutes, use24Hour: settings.use24HourTime)}',
+                    onPressed: () => _pickTime(isStart: false),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: NeumorphicFieldBox(
+                    child: TextFormField(
+                      controller: _instructorCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Instructor',
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: NeumorphicFieldBox(
+                    child: TextFormField(
+                      controller: _locationCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Room / Location',
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _descCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Description'),
               ),
-              if (!_isEditingSingleOccurrence) ...[
-                const SizedBox(height: AppSpacing.sm),
-                DropdownButtonFormField<ScheduleRecurrence>(
+            ),
+            if (!_isEditingSingleOccurrence) ...[
+              const SizedBox(height: AppSpacing.sm),
+              NeumorphicFieldBox(
+                child: DropdownButtonFormField<ScheduleRecurrence>(
                   initialValue: _recurrence,
+                  isExpanded: true,
                   decoration: const InputDecoration(labelText: 'Recurrence'),
                   items: [
                     for (final r in ScheduleRecurrence.values)
@@ -581,34 +575,37 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
                     if (v != null) setState(() => _recurrence = v);
                   },
                 ),
-                if (_recurrence == ScheduleRecurrence.weekly) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Wrap(
-                    spacing: 6,
-                    children: [
-                      for (var i = 0; i < 7; i++)
-                        FilterChip(
-                          label: Text(_dayLabels[i]),
-                          selected: _recurrenceDays.contains(i + 1),
-                          onSelected: (selected) {
-                            setState(() {
-                              if (selected) {
-                                _recurrenceDays.add(i + 1);
-                              } else if (_recurrenceDays.length > 1) {
-                                _recurrenceDays.remove(i + 1);
-                              }
-                            });
-                          },
-                        ),
-                    ],
-                  ),
-                ],
+              ),
+              if (_recurrence == ScheduleRecurrence.weekly) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Wrap(
+                  spacing: 6,
+                  children: [
+                    for (var i = 0; i < 7; i++)
+                      FilterChip(
+                        label: Text(_dayLabels[i]),
+                        selected: _recurrenceDays.contains(i + 1),
+                        onSelected: (selected) {
+                          setState(() {
+                            if (selected) {
+                              _recurrenceDays.add(i + 1);
+                            } else if (_recurrenceDays.length > 1) {
+                              _recurrenceDays.remove(i + 1);
+                            }
+                          });
+                        },
+                      ),
+                  ],
+                ),
               ],
-              const SizedBox(height: AppSpacing.sm),
-              DropdownButtonFormField<int?>(
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: DropdownButtonFormField<int?>(
                 initialValue: _reminderOptions.contains(_reminderMinutes)
                     ? _reminderMinutes
                     : null,
+                isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Reminder'),
                 items: const [
                   DropdownMenuItem<int?>(value: null, child: Text('None')),
@@ -631,13 +628,13 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
                 ],
                 onChanged: (v) => setState(() => _reminderMinutes = v),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _isSaving ? null : _submit,
-                child: Text(_isSaving ? 'Saving...' : 'Save Schedule'),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: Text(_isSaving ? 'Saving...' : 'Save Schedule'),
+            ),
+          ],
         ),
       ),
     );

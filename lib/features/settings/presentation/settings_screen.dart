@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
 import 'package:student_planner/data/database/database_provider.dart';
@@ -33,9 +33,8 @@ class SettingsScreen extends ConsumerWidget {
     return ResponsiveScrollPage(
       children: [
         // Appearance
-        NeumorphicOrganicContainer(
-          preset: OrganicRadiusPreset.editorial,
-          padding: const EdgeInsets.all(22),
+        MainSurfaceContainer(
+          organicPreset: OrganicRadiusPreset.editorial,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -61,9 +60,8 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
 
         // Preferences
-        NeumorphicRecessedBox(
-          borderRadius: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        SecondarySurfaceContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -148,9 +146,8 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
 
         // Notifications
-        NeumorphicRecessedBox(
-          borderRadius: 24,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        SecondarySurfaceContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -218,8 +215,7 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
 
         // Data Management (Export / Backup / Restore / Clear)
-        NeumorphicRecessedBox(
-          borderRadius: 24,
+        SecondarySurfaceContainer(
           padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -294,9 +290,8 @@ class SettingsScreen extends ConsumerWidget {
         const SizedBox(height: AppSpacing.lg),
 
         // About
-        const NeumorphicRecessedBox(
-          borderRadius: 24,
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+        const SecondarySurfaceContainer(
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
           child: Column(
             children: [
               ListTile(

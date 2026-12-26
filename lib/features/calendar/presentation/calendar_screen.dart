@@ -109,7 +109,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   NeumorphicCircleButton(
                     icon: Icons.chevron_left_rounded,
                     tooltip: 'Previous',
-                    size: 48,
+                    size: NeumorphicSizes.circleActionSm,
                     onPressed: () => _stepPeriod(-1),
                   ),
                   Expanded(
@@ -142,7 +142,7 @@ class _CalendarScreenState extends ConsumerState<CalendarScreen> {
                   NeumorphicCircleButton(
                     icon: Icons.chevron_right_rounded,
                     tooltip: 'Next',
-                    size: 48,
+                    size: NeumorphicSizes.circleActionSm,
                     onPressed: () => _stepPeriod(1),
                   ),
                 ],

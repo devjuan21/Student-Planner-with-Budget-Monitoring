@@ -2,9 +2,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
@@ -58,32 +58,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         Row(
           children: [
             Expanded(
-              child: NeumorphicRecessedBox(
-                borderRadius: 26,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 2,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: TextField(
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: const InputDecoration(
-                          hintText: 'Search tasks or subjects...',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 11),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              child: NeumorphicSearchField(
+                hintText: 'Search tasks or subjects...',
+                onChanged: (v) => setState(() => _searchQuery = v),
               ),
             ),
             const SizedBox(width: AppSpacing.sm),
@@ -154,8 +131,9 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               child: CircularProgressIndicator(),
             ),
           ),
-          error: (err, _) =>
-              NeumorphicRecessedBox(child: Text('Could not load tasks: $err')),
+          error: (err, _) => SecondarySurfaceContainer(
+            child: Text('Could not load tasks: $err'),
+          ),
           data: (allTasks) {
             final filtered = TaskLogic.filterAndSort(
               allTasks,
@@ -167,9 +145,8 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
               now: now,
             );
 
-            return NeumorphicOrganicContainer(
-              preset: OrganicRadiusPreset.swoop,
-              padding: const EdgeInsets.all(20),
+            return MainSurfaceContainer(
+              organicPreset: OrganicRadiusPreset.swoop,
               child: filtered.isEmpty
                   ? EmptyStateView(
                       icon: Icons.check_circle_outline,

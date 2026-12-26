@@ -1,18 +1,40 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Centralized dimensions for Neumorphic circular actions, icons, and radii.
+/// Centralized dimensions, radii, padding, and shadow intensities for all
+/// Neumorphic containers and controls.
 abstract final class NeumorphicSizes {
+  // Circular action button diameters
   static const double circleActionSm = 48;
-  static const double circleActionMd = 54;
+  static const double circleActionMd = 52;
   static const double circleActionLg = 56;
 
+  // Icon sizes
   static const double iconSm = 18;
   static const double iconMd = 22;
   static const double iconLg = 24;
 
-  static const double trackRadius = 30;
-  static const double pillRadius = 24;
+  // Unified corner radius scale
   static const double panelRadius = 24;
+  static const double secondaryRadius = 18;
+  static const double searchRadius = 26;
+  static const double trackRadius = 28;
+  static const double pillRadius = 24;
+
+  // Unified internal padding
+  static const EdgeInsets panelPadding = EdgeInsets.all(20);
+  static const EdgeInsets secondaryPadding = EdgeInsets.symmetric(
+    horizontal: 16,
+    vertical: 14,
+  );
+  static const EdgeInsets fieldPadding = EdgeInsets.symmetric(
+    horizontal: 14,
+    vertical: 2,
+  );
+
+  // Unified shadow intensity tiers
+  static const double panelShadowIntensity = 0.92;
+  static const double secondaryShadowIntensity = 0.78;
+  static const double controlShadowIntensity = 0.75;
 }
 
 /// Shared Neumorphic Soft UI tokens supporting blush-pink light and deep-plum

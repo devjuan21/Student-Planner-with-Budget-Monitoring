@@ -223,7 +223,7 @@ abstract final class NeumorphicPaths {
     double actionSize = 52,
     double gap = 8,
     double filletRadius = 16,
-    double cornerRadius = 28,
+    double cornerRadius = 24,
   }) {
     final w = size.width;
     final h = size.height;

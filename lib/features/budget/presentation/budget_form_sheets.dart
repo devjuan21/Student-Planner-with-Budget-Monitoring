@@ -2,7 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
@@ -58,8 +59,8 @@ Future<void> showTransactionDetailSheet(
     context: context,
     useRootNavigator: true,
     useSafeArea: true,
-    builder: (ctx) => Padding(
-      padding: const EdgeInsets.fromLTRB(22, 20, 22, 24),
+    builder: (ctx) => NeumorphicSheetWrapper(
+      scrollable: false,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -247,75 +248,65 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
     final textTheme = Theme.of(context).textTheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, bottomInset + 20),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Monthly Budget (${AppFormatters.yearMonthKey(widget.month)})',
-                style: textTheme.titleLarge,
-              ),
-              const SizedBox(height: AppSpacing.md),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _allowanceCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Monthly Allowance (${settings.currencySymbol})',
-                  ),
-                  validator: _validateOptionalAmount,
+    return NeumorphicSheetWrapper(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              'Monthly Budget (${AppFormatters.yearMonthKey(widget.month)})',
+              style: textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _allowanceCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _limitCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText:
-                        'Spending Limit (${settings.currencySymbol}, optional)',
-                  ),
-                  validator: _validateOptionalAmount,
+                decoration: InputDecoration(
+                  labelText: 'Monthly Allowance (${settings.currencySymbol})',
                 ),
+                validator: _validateOptionalAmount,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _goalCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText:
-                        'Savings Goal (${settings.currencySymbol}, optional)',
-                  ),
-                  validator: _validateOptionalAmount,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _limitCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
                 ),
+                decoration: InputDecoration(
+                  labelText:
+                      'Spending Limit (${settings.currencySymbol}, optional)',
+                ),
+                validator: _validateOptionalAmount,
               ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _isSaving ? null : _submit,
-                child: Text(_isSaving ? 'Saving...' : 'Save Monthly Budget'),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _goalCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText:
+                      'Savings Goal (${settings.currencySymbol}, optional)',
+                ),
+                validator: _validateOptionalAmount,
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: Text(_isSaving ? 'Saving...' : 'Save Monthly Budget'),
+            ),
+          ],
         ),
       ),
     );
@@ -379,10 +370,12 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('New Custom Category'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(hintText: 'Category name'),
+        content: NeumorphicFieldBox(
+          child: TextField(
+            controller: ctrl,
+            autofocus: true,
+            decoration: const InputDecoration(hintText: 'Category name'),
+          ),
         ),
         actions: [
           TextButton(
@@ -463,6 +456,7 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final neu = NeumorphicTheme.of(context);
     final budgetState = ref.watch(budgetProvider).value;
     final categories =
         budgetState?.categoriesForType(_type) ??
@@ -474,84 +468,71 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
     }
 
     final textTheme = Theme.of(context).textTheme;
-    final bottomInset = MediaQuery.viewInsetsOf(context).bottom;
 
-    return Padding(
-      padding: EdgeInsets.fromLTRB(20, 18, 20, bottomInset + 20),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.existing == null
-                    ? 'Add ${_type.label}'
-                    : 'Edit ${_type.label}',
-                style: textTheme.titleLarge,
+    return NeumorphicSheetWrapper(
+      child: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              widget.existing == null
+                  ? 'Add ${_type.label}'
+                  : 'Edit ${_type.label}',
+              style: textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            NeumorphicSegmentedTrack(
+              labels: const <String>['Expense', 'Income'],
+              selectedIndex: _type == BudgetTransactionType.expense ? 0 : 1,
+              onSelected: (index) {
+                setState(() {
+                  _type = index == 0
+                      ? BudgetTransactionType.expense
+                      : BudgetTransactionType.income;
+                  final nextCats =
+                      budgetState?.categoriesForType(_type) ??
+                      (_type == BudgetTransactionType.expense
+                          ? defaultExpenseCategories
+                          : defaultIncomeCategories);
+                  _category = nextCats.first;
+                });
+              },
+            ),
+            const SizedBox(height: AppSpacing.md),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _titleCtrl,
+                decoration: const InputDecoration(labelText: 'Title *'),
+                validator: (v) =>
+                    (v == null || v.trim().isEmpty) ? 'Title required' : null,
               ),
-              const SizedBox(height: AppSpacing.sm),
-              SegmentedButton<BudgetTransactionType>(
-                segments: const [
-                  ButtonSegment(
-                    value: BudgetTransactionType.expense,
-                    label: Text('Expense'),
-                  ),
-                  ButtonSegment(
-                    value: BudgetTransactionType.income,
-                    label: Text('Income'),
-                  ),
-                ],
-                selected: <BudgetTransactionType>{_type},
-                onSelectionChanged: (sel) {
-                  setState(() {
-                    _type = sel.first;
-                    final nextCats =
-                        budgetState?.categoriesForType(_type) ??
-                        (_type == BudgetTransactionType.expense
-                            ? defaultExpenseCategories
-                            : defaultIncomeCategories);
-                    _category = nextCats.first;
-                  });
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _amountCtrl,
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
+                decoration: InputDecoration(
+                  labelText: 'Amount (${settings.currencySymbol}) *',
+                ),
+                validator: (v) {
+                  final parsed = AppFormatters.parseCurrencyToCents(v ?? '');
+                  if (parsed == null || parsed <= 0) {
+                    return 'Enter a valid amount > 0';
+                  }
+                  return null;
                 },
               ),
-              const SizedBox(height: AppSpacing.md),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title *'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Title required' : null,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _amountCtrl,
-                  keyboardType: const TextInputType.numberWithOptions(
-                    decimal: true,
-                  ),
-                  decoration: InputDecoration(
-                    labelText: 'Amount (${settings.currencySymbol}) *',
-                  ),
-                  validator: (v) {
-                    final parsed = AppFormatters.parseCurrencyToCents(v ?? '');
-                    if (parsed == null || parsed <= 0) {
-                      return 'Enter a valid amount > 0';
-                    }
-                    return null;
-                  },
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              Row(
-                children: [
-                  Expanded(
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            Row(
+              children: [
+                Expanded(
+                  child: NeumorphicFieldBox(
                     child: DropdownButtonFormField<String>(
                       initialValue: _category,
                       isExpanded: true,
@@ -565,50 +546,48 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
                       },
                     ),
                   ),
-                  IconButton(
-                    tooltip: 'Add Custom Category',
-                    icon: const Icon(Icons.add_circle_outline),
-                    onPressed: _addCustomCategory,
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicPillButton(
-                label:
-                    'Date: ${AppFormatters.formatDate(_occurredAt, settings)}',
-                icon: Icons.calendar_today_outlined,
-                onPressed: _pickDate,
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _sourceCtrl,
-                  decoration: InputDecoration(
-                    labelText: _type == BudgetTransactionType.income
-                        ? 'Income Source'
-                        : 'Store / Merchant',
-                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                NeumorphicCircleButton(
+                  icon: Icons.add_rounded,
+                  tooltip: 'Add Custom Category',
+                  size: NeumorphicSizes.circleActionSm,
+                  iconColor: neu.accentColor,
+                  onPressed: _addCustomCategory,
+                ),
+              ],
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicPillButton(
+              label: 'Date: ${AppFormatters.formatDate(_occurredAt, settings)}',
+              icon: Icons.calendar_today_outlined,
+              onPressed: _pickDate,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _sourceCtrl,
+                decoration: InputDecoration(
+                  labelText: _type == BudgetTransactionType.income
+                      ? 'Income Source'
+                      : 'Store / Merchant',
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              NeumorphicRecessedBox(
-                borderRadius: 18,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                child: TextFormField(
-                  controller: _notesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Notes'),
-                ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(labelText: 'Notes'),
               ),
-              const SizedBox(height: AppSpacing.lg),
-              FilledButton(
-                onPressed: _isSaving ? null : _submit,
-                child: Text(_isSaving ? 'Saving...' : 'Save ${_type.label}'),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton(
+              onPressed: _isSaving ? null : _submit,
+              child: Text(_isSaving ? 'Saving...' : 'Save ${_type.label}'),
+            ),
+          ],
         ),
       ),
     );

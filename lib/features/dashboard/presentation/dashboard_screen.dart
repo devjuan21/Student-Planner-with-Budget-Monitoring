@@ -5,6 +5,7 @@ import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_connected_folders.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/router/app_routes.dart';
@@ -248,16 +249,15 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       cornerAction: NeumorphicCircleButton(
         icon: Icons.account_balance_wallet_outlined,
         tooltip: 'Open Budget',
-        size: 52,
-        iconSize: 22,
+        size: NeumorphicSizes.circleActionMd,
+        iconSize: NeumorphicSizes.iconMd,
         iconColor: neu.accentColor,
         onPressed: () => context.go(AppRoutes.budget),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          NeumorphicRecessedBox(
-            borderRadius: 20,
+          SecondarySurfaceContainer(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
             child: Row(
               children: [
@@ -343,32 +343,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ),
             children: [
               // Functional global search compartment
-              NeumorphicRecessedBox(
-                borderRadius: 28,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 4,
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: TextField(
-                        onChanged: (v) => setState(() => _searchQuery = v),
-                        decoration: const InputDecoration(
-                          hintText: 'Search schedule, tasks, or budget',
-                          isDense: true,
-                          contentPadding: EdgeInsets.symmetric(vertical: 12),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+              NeumorphicSearchField(
+                hintText: 'Search schedule, tasks, or budget',
+                onChanged: (v) => setState(() => _searchQuery = v),
               ),
               if (query.isNotEmpty) ...[
                 const SizedBox(height: AppSpacing.sm),
@@ -436,11 +413,10 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 padding: const EdgeInsets.only(left: 4, bottom: AppSpacing.xs),
                 child: Text('Activity', style: textTheme.titleMedium),
               ),
-              NeumorphicRecessedBox(
-                borderRadius: 22,
+              SecondarySurfaceContainer(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
-                  vertical: 18,
+                  horizontal: 18,
+                  vertical: 16,
                 ),
                 child: recentTx.isEmpty
                     ? Row(
@@ -542,8 +518,7 @@ class _SearchResultsPanel extends ConsumerWidget {
         matchingTasks.isNotEmpty ||
         matchingTx.isNotEmpty;
 
-    return NeumorphicRecessedBox(
-      borderRadius: 20,
+    return SecondarySurfaceContainer(
       padding: const EdgeInsets.all(14),
       child: !hasMatches
           ? const Text('No matching records found.')
@@ -617,8 +592,8 @@ class _QuickActionItem extends StatelessWidget {
           NeumorphicCircleButton(
             icon: icon,
             tooltip: label,
-            size: 56,
-            iconSize: 24,
+            size: NeumorphicSizes.circleActionLg,
+            iconSize: NeumorphicSizes.iconLg,
             onPressed: onPressed,
           ),
           const SizedBox(height: AppSpacing.xs),

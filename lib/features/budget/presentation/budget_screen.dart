@@ -6,6 +6,7 @@ import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/router/app_routes.dart';
@@ -78,7 +79,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             NeumorphicCircleButton(
               icon: Icons.chevron_left_rounded,
               tooltip: 'Previous Month',
-              size: 48,
+              size: NeumorphicSizes.circleActionSm,
               onPressed: () => _stepMonth(-1),
             ),
             Text(
@@ -88,7 +89,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             NeumorphicCircleButton(
               icon: Icons.chevron_right_rounded,
               tooltip: 'Next Month',
-              size: 48,
+              size: NeumorphicSizes.circleActionSm,
               onPressed: () => _stepMonth(1),
             ),
           ],
@@ -102,8 +103,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
               child: CircularProgressIndicator(),
             ),
           ),
-          error: (err, _) =>
-              NeumorphicRecessedBox(child: Text('Could not load budget: $err')),
+          error: (err, _) => SecondarySurfaceContainer(
+            child: Text('Could not load budget: $err'),
+          ),
           data: (budgetState) {
             final summary = budgetState.summaryForMonth(_selectedMonth);
             final monthConfig = budgetState.monthlyConfigs[ym];
@@ -156,16 +158,15 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                   cornerAction: NeumorphicCircleButton(
                     icon: Icons.bar_chart_outlined,
                     tooltip: 'Open Reports',
-                    size: 52,
-                    iconSize: 22,
+                    size: NeumorphicSizes.circleActionMd,
+                    iconSize: NeumorphicSizes.iconMd,
                     iconColor: neu.accentColor,
                     onPressed: () => context.go(AppRoutes.reports),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      NeumorphicRecessedBox(
-                        borderRadius: 20,
+                      SecondarySurfaceContainer(
                         padding: const EdgeInsets.symmetric(
                           horizontal: 18,
                           vertical: 16,
@@ -326,32 +327,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 const SizedBox(height: AppSpacing.lg),
 
                 // Search & type filter for transaction history
-                NeumorphicRecessedBox(
-                  borderRadius: 24,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 2,
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.search_rounded,
-                        size: 20,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: TextField(
-                          onChanged: (v) => setState(() => _searchQuery = v),
-                          decoration: const InputDecoration(
-                            hintText: 'Search transactions or categories...',
-                            isDense: true,
-                            contentPadding: EdgeInsets.symmetric(vertical: 11),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                NeumorphicSearchField(
+                  hintText: 'Search transactions or categories...',
+                  onChanged: (v) => setState(() => _searchQuery = v),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 NeumorphicSegmentedTrack(
@@ -362,9 +340,8 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 ),
                 const SizedBox(height: AppSpacing.md),
 
-                NeumorphicOrganicContainer(
-                  preset: OrganicRadiusPreset.pebble,
-                  padding: const EdgeInsets.all(20),
+                MainSurfaceContainer(
+                  organicPreset: OrganicRadiusPreset.pebble,
                   child: monthTransactions.isEmpty
                       ? EmptyStateView(
                           icon: Icons.account_balance_wallet_outlined,
