@@ -61,17 +61,18 @@ class NeumorphicArchContainer extends StatelessWidget {
   }
 }
 
-/// Folder-inspired sculpted container with an upper curved tab and a dedicated
-/// rectangular header row below the tab transition for a heading and circular
-/// action button.
+/// Folder-inspired sculpted container with an upper-left curved tab and a
+/// floating circular action button intentionally overlapping the upper-right
+/// boundary of the card.
 class NeumorphicSculptedPanel extends StatelessWidget {
   const NeumorphicSculptedPanel({
     super.key,
     required this.header,
     required this.child,
     this.cornerAction,
-    this.tabHeight = 18,
+    this.tabHeight = 20,
     this.tabWidthRatio = 0.42,
+    this.actionSize = 48,
     this.contentPadding = const EdgeInsets.fromLTRB(20, 16, 20, 20),
   });
 
@@ -80,41 +81,48 @@ class NeumorphicSculptedPanel extends StatelessWidget {
   final Widget? cornerAction;
   final double tabHeight;
   final double tabWidthRatio;
+  final double actionSize;
   final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
-    return NeumorphicSurface(
-      pathBuilder: (size) => NeumorphicPaths.folder(
-        size: size,
-        tabPosition: FolderTabPosition.left,
-        tabWidthRatio: tabWidthRatio,
-        tabHeight: tabHeight,
-        cornerRadius: 24,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
+    // Center the floating action vertically on the folder's upper-right edge
+    // (y = tabHeight) so roughly half protrudes above and half overlaps inside.
+    final actionTop = tabHeight - (actionSize / 2);
+
+    return Padding(
+      padding: EdgeInsets.only(top: actionTop < 0 ? -actionTop + 2 : 0),
+      child: Stack(
+        clipBehavior: Clip.none,
         children: [
-          // Reserve the curved folder-tab zone above the rectangular header area
-          SizedBox(height: tabHeight),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Expanded(child: header),
-                  if (cornerAction != null) ...[
-                    const SizedBox(width: 14),
-                    cornerAction!,
-                  ],
-                ],
-              ),
+          NeumorphicSurface(
+            pathBuilder: (size) => NeumorphicPaths.folder(
+              size: size,
+              tabPosition: FolderTabPosition.left,
+              tabWidthRatio: tabWidthRatio,
+              tabHeight: tabHeight,
+              cornerRadius: 24,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(height: tabHeight),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    20,
+                    16,
+                    cornerAction != null ? actionSize + 14 : 20,
+                    0,
+                  ),
+                  child: header,
+                ),
+                Padding(padding: contentPadding, child: child),
+              ],
             ),
           ),
-          Padding(padding: contentPadding, child: child),
+          if (cornerAction != null)
+            Positioned(top: actionTop, right: -6, child: cornerAction!),
         ],
       ),
     );
