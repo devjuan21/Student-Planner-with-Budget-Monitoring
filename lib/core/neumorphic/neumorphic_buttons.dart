@@ -15,6 +15,7 @@ class NeumorphicCircleButton extends StatefulWidget {
     this.size = 52,
     this.isSelected = false,
     this.iconSize = 22,
+    this.iconColor,
   });
 
   final IconData icon;
@@ -23,6 +24,7 @@ class NeumorphicCircleButton extends StatefulWidget {
   final double size;
   final bool isSelected;
   final double iconSize;
+  final Color? iconColor;
 
   @override
   State<NeumorphicCircleButton> createState() => _NeumorphicCircleButtonState();
@@ -65,9 +67,11 @@ class _NeumorphicCircleButtonState extends State<NeumorphicCircleButton> {
                 child: Icon(
                   widget.icon,
                   size: widget.iconSize,
-                  color: widget.isSelected
-                      ? neu.accentColor
-                      : colorScheme.onSurface,
+                  color:
+                      widget.iconColor ??
+                      (widget.isSelected
+                          ? neu.accentColor
+                          : colorScheme.onSurface),
                 ),
               ),
             ),

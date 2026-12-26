@@ -61,48 +61,53 @@ class NeumorphicArchContainer extends StatelessWidget {
   }
 }
 
-/// Sculpted geometric container featuring a curved upper-right shoulder
-/// silhouette that naturally frames an aligned header and corner action.
+/// Folder-inspired sculpted container with an upper curved tab and a dedicated
+/// rectangular header row below the tab transition for a heading and circular
+/// action button.
 class NeumorphicSculptedPanel extends StatelessWidget {
   const NeumorphicSculptedPanel({
     super.key,
     required this.header,
     required this.child,
     this.cornerAction,
-    this.notchWidth = 80,
-    this.notchDepth = 64,
+    this.tabHeight = 20,
+    this.tabWidthRatio = 0.42,
     this.contentPadding = const EdgeInsets.fromLTRB(22, 16, 22, 22),
   });
 
   final Widget header;
   final Widget child;
   final Widget? cornerAction;
-  final double notchWidth;
-  final double notchDepth;
+  final double tabHeight;
+  final double tabWidthRatio;
   final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
     return NeumorphicSurface(
-      pathBuilder: (size) => NeumorphicPaths.sculptedShoulder(
+      pathBuilder: (size) => NeumorphicPaths.folder(
         size: size,
-        notchWidth: notchWidth,
-        notchDepth: notchDepth,
+        tabPosition: FolderTabPosition.left,
+        tabWidthRatio: tabWidthRatio,
+        tabHeight: tabHeight,
+        cornerRadius: 24,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
+          // Reserve the curved folder-tab zone above the rectangular header area
+          SizedBox(height: tabHeight),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 6, 6, 0),
+            padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 54),
+              constraints: const BoxConstraints(minHeight: 50),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
                   Expanded(child: header),
                   if (cornerAction != null) ...[
-                    const SizedBox(width: 16),
+                    const SizedBox(width: 14),
                     cornerAction!,
                   ],
                 ],

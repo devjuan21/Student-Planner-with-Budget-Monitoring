@@ -94,8 +94,9 @@ class DashboardScreen extends StatelessWidget {
       cornerAction: NeumorphicCircleButton(
         icon: Icons.account_balance_wallet_outlined,
         tooltip: 'Open Budget',
-        size: NeumorphicSizes.circleActionMd,
+        size: 50,
         iconSize: NeumorphicSizes.iconMd,
+        iconColor: neu.accentColor,
         onPressed: () => context.go(AppRoutes.budget),
       ),
       child: Column(
