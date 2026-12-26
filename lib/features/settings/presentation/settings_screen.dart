@@ -59,16 +59,15 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // Preferences
-        SecondarySurfaceContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        // Preferences (left-tabbed folder container)
+        FolderContainer(
+          tabLabel: 'Preferences',
+          tabIcon: Icons.tune_rounded,
+          tabPosition: FolderTabPosition.left,
+          tabWidthRatio: 0.48,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text('Preferences', style: textTheme.titleMedium),
-              ),
               ListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Currency'),
@@ -145,16 +144,15 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // Notifications
-        SecondarySurfaceContainer(
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        // Notifications (right-tabbed folder container)
+        FolderContainer(
+          tabLabel: 'Notifications',
+          tabIcon: Icons.notifications_none_rounded,
+          tabPosition: FolderTabPosition.right,
+          tabWidthRatio: 0.50,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 6),
-                child: Text('Notifications', style: textTheme.titleMedium),
-              ),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: const Text('Enable Reminders'),

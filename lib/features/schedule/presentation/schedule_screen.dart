@@ -103,26 +103,28 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
         ),
         const SizedBox(height: AppSpacing.md),
 
-        // Category filter chips
+        // Category filter pills (Neumorphic raised/recessed)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Row(
             children: [
               Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: FilterChip(
-                  label: const Text('All'),
-                  selected: _categoryFilter == null,
-                  onSelected: (_) => setState(() => _categoryFilter = null),
+                padding: const EdgeInsets.only(right: 10),
+                child: NeumorphicFilterPill(
+                  label: 'All',
+                  isSelected: _categoryFilter == null,
+                  onTap: () => setState(() => _categoryFilter = null),
                 ),
               ),
               for (final cat in ScheduleCategory.values)
                 Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: Text(cat.label),
-                    selected: _categoryFilter == cat,
-                    onSelected: (_) => setState(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: NeumorphicFilterPill(
+                    label: cat.label,
+                    isSelected: _categoryFilter == cat,
+                    onTap: () => setState(
                       () =>
                           _categoryFilter = _categoryFilter == cat ? null : cat,
                     ),

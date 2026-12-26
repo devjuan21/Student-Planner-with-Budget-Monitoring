@@ -172,3 +172,93 @@ class _NeumorphicPillButtonState extends State<NeumorphicPillButton> {
     );
   }
 }
+
+/// Compact sculpted Neumorphic filter/sort pill that replaces flat Material
+/// [FilterChip] and [Chip] widgets with tactile raised/recessed depth.
+class NeumorphicFilterPill extends StatefulWidget {
+  const NeumorphicFilterPill({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.isSelected = false,
+    this.showCheckmark = true,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool isSelected;
+  final bool showCheckmark;
+  final IconData? icon;
+
+  @override
+  State<NeumorphicFilterPill> createState() => _NeumorphicFilterPillState();
+}
+
+class _NeumorphicFilterPillState extends State<NeumorphicFilterPill> {
+  bool _isPressed = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final neu = NeumorphicTheme.of(context);
+    final colorScheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    final recessed = _isPressed || widget.isSelected;
+    final leadingIcon =
+        widget.icon ??
+        (widget.isSelected && widget.showCheckmark
+            ? Icons.check_rounded
+            : null);
+
+    final pill = NeumorphicSurface(
+      pathBuilder: (size) =>
+          NeumorphicPaths.roundedRect(size: size, radius: size.height / 2),
+      isRecessed: recessed,
+      shadowIntensity: recessed ? 0.72 : 0.78,
+      fillColor: widget.isSelected ? neu.accentSoftColor : null,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (leadingIcon != null) ...[
+            Icon(
+              leadingIcon,
+              size: 15,
+              color: widget.isSelected
+                  ? neu.accentColor
+                  : colorScheme.onSurfaceVariant,
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            widget.label,
+            style: textTheme.labelMedium?.copyWith(
+              color: widget.isSelected
+                  ? neu.accentColor
+                  : colorScheme.onSurface,
+              fontWeight: widget.isSelected ? FontWeight.w600 : FontWeight.w500,
+            ),
+          ),
+        ],
+      ),
+    );
+
+    if (widget.onTap == null) {
+      return pill;
+    }
+
+    return Semantics(
+      button: true,
+      selected: widget.isSelected,
+      label: widget.label,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _isPressed = true),
+        onTapUp: (_) => setState(() => _isPressed = false),
+        onTapCancel: () => setState(() => _isPressed = false),
+        onTap: widget.onTap,
+        child: pill,
+      ),
+    );
+  }
+}

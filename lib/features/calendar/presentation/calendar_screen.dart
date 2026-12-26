@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_painter.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
@@ -464,45 +466,81 @@ class _WeekStrip extends StatelessWidget {
                 return GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => onSelectDate(date),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(vertical: 8),
-                    decoration: BoxDecoration(
-                      color: isSelected
-                          ? neu.accentSoftColor
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: Column(
-                      children: [
-                        Text(
-                          _shortDays[date.weekday - 1],
-                          style: textTheme.labelSmall?.copyWith(
-                            color: colorScheme.onSurfaceVariant,
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 2),
+                    child: isSelected
+                        ? NeumorphicSurface(
+                            pathBuilder: (size) => NeumorphicPaths.roundedRect(
+                              size: size,
+                              radius: 16,
+                            ),
+                            isRecessed: true,
+                            shadowIntensity: 0.72,
+                            fillColor: neu.accentSoftColor,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Column(
+                              children: [
+                                Text(
+                                  _shortDays[date.weekday - 1],
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: neu.accentColor,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${date.day}',
+                                  style: textTheme.titleSmall?.copyWith(
+                                    color: neu.accentColor,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: hasAny
+                                        ? neu.accentColor
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          )
+                        : Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: Column(
+                              children: [
+                                Text(
+                                  _shortDays[date.weekday - 1],
+                                  style: textTheme.labelSmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${date.day}',
+                                  style: textTheme.titleSmall?.copyWith(
+                                    color: colorScheme.onSurface,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: hasAny
+                                        ? neu.accentColor
+                                        : Colors.transparent,
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          '${date.day}',
-                          style: textTheme.titleSmall?.copyWith(
-                            color: isSelected
-                                ? neu.accentColor
-                                : colorScheme.onSurface,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Container(
-                          width: 5,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: hasAny
-                                ? neu.accentColor
-                                : Colors.transparent,
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
                 );
               },

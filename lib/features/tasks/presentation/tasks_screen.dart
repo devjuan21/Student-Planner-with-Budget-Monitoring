@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_painter.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
@@ -82,26 +83,28 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
         ),
         const SizedBox(height: AppSpacing.sm),
 
-        // Priority, Overdue, and Sort controls
+        // Priority, Overdue, and Sort controls (Neumorphic filter pills)
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
+          clipBehavior: Clip.none,
+          padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           child: Row(
             children: [
               Padding(
-                padding: const EdgeInsets.only(right: 6),
-                child: FilterChip(
-                  label: const Text('Overdue'),
-                  selected: _overdueOnly,
-                  onSelected: (v) => setState(() => _overdueOnly = v),
+                padding: const EdgeInsets.only(right: 10),
+                child: NeumorphicFilterPill(
+                  label: 'Overdue',
+                  isSelected: _overdueOnly,
+                  onTap: () => setState(() => _overdueOnly = !_overdueOnly),
                 ),
               ),
               for (final p in TaskPriority.values)
                 Padding(
-                  padding: const EdgeInsets.only(right: 6),
-                  child: FilterChip(
-                    label: Text(p.label),
-                    selected: _priorityFilter == p,
-                    onSelected: (_) => setState(
+                  padding: const EdgeInsets.only(right: 10),
+                  child: NeumorphicFilterPill(
+                    label: p.label,
+                    isSelected: _priorityFilter == p,
+                    onTap: () => setState(
                       () => _priorityFilter = _priorityFilter == p ? null : p,
                     ),
                   ),
@@ -114,9 +117,11 @@ class _TasksScreenState extends ConsumerState<TasksScreen> {
                   for (final s in TaskSortOrder.values)
                     PopupMenuItem(value: s, child: Text('Sort: ${s.label}')),
                 ],
-                child: Chip(
-                  avatar: const Icon(Icons.sort_rounded, size: 16),
-                  label: Text(_sortOrder.label),
+                child: NeumorphicFilterPill(
+                  label: _sortOrder.label,
+                  icon: Icons.sort_rounded,
+                  showCheckmark: false,
+                  onTap: null,
                 ),
               ),
             ],
@@ -272,12 +277,15 @@ class _TaskListTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: neu.accentSoftColor,
-                borderRadius: BorderRadius.circular(10),
+            NeumorphicSurface(
+              pathBuilder: (size) => NeumorphicPaths.roundedRect(
+                size: size,
+                radius: size.height / 2,
               ),
+              isRecessed: true,
+              shadowIntensity: 0.65,
+              fillColor: neu.accentSoftColor,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               child: Text(
                 task.priority.label,
                 style: textTheme.labelSmall?.copyWith(
