@@ -70,9 +70,9 @@ class NeumorphicSculptedPanel extends StatelessWidget {
     required this.header,
     required this.child,
     this.cornerAction,
-    this.tabHeight = 20,
+    this.tabHeight = 18,
     this.tabWidthRatio = 0.42,
-    this.contentPadding = const EdgeInsets.fromLTRB(22, 16, 22, 22),
+    this.contentPadding = const EdgeInsets.fromLTRB(20, 16, 20, 20),
   });
 
   final Widget header;
@@ -99,9 +99,9 @@ class NeumorphicSculptedPanel extends StatelessWidget {
           // Reserve the curved folder-tab zone above the rectangular header area
           SizedBox(height: tabHeight),
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 0),
+            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 50),
+              constraints: const BoxConstraints(minHeight: 48),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
