@@ -1,18 +1,26 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/theme/theme_mode_provider.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
+  static const List<ThemeMode> _modes = <ThemeMode>[
+    ThemeMode.system,
+    ThemeMode.light,
+    ThemeMode.dark,
+  ];
+  static const List<String> _labels = <String>['System', 'Light', 'Dark'];
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final themeMode = ref.watch(themeModeProvider);
+    final selectedIndex = _modes.indexOf(themeMode);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
@@ -33,54 +41,12 @@ class SettingsScreen extends ConsumerWidget {
                 ),
               ),
               const SizedBox(height: AppSpacing.md),
-              NeumorphicRecessedBox(
-                borderRadius: 28,
-                padding: const EdgeInsets.all(6),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: NeumorphicPillButton(
-                        label: 'System',
-                        isSelected: themeMode == ThemeMode.system,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 10,
-                        ),
-                        onPressed: () => ref
-                            .read(themeModeProvider.notifier)
-                            .setThemeMode(ThemeMode.system),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: NeumorphicPillButton(
-                        label: 'Light',
-                        isSelected: themeMode == ThemeMode.light,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 10,
-                        ),
-                        onPressed: () => ref
-                            .read(themeModeProvider.notifier)
-                            .setThemeMode(ThemeMode.light),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    Expanded(
-                      child: NeumorphicPillButton(
-                        label: 'Dark',
-                        isSelected: themeMode == ThemeMode.dark,
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 10,
-                        ),
-                        onPressed: () => ref
-                            .read(themeModeProvider.notifier)
-                            .setThemeMode(ThemeMode.dark),
-                      ),
-                    ),
-                  ],
-                ),
+              NeumorphicSegmentedTrack(
+                labels: _labels,
+                selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+                onSelected: (index) => ref
+                    .read(themeModeProvider.notifier)
+                    .setThemeMode(_modes[index]),
               ),
             ],
           ),

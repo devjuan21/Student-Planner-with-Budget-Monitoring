@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/widgets/empty_state_view.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
 
@@ -20,28 +20,10 @@ class _ReportsScreenState extends State<ReportsScreen> {
   Widget build(BuildContext context) {
     return ResponsiveScrollPage(
       children: [
-        NeumorphicRecessedBox(
-          borderRadius: 28,
-          padding: const EdgeInsets.all(8),
-          child: Row(
-            children: [
-              for (var i = 0; i < _periods.length; i++)
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: NeumorphicPillButton(
-                      label: _periods[i],
-                      isSelected: _selectedPeriod == i,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 10,
-                      ),
-                      onPressed: () => setState(() => _selectedPeriod = i),
-                    ),
-                  ),
-                ),
-            ],
-          ),
+        NeumorphicSegmentedTrack(
+          labels: _periods,
+          selectedIndex: _selectedPeriod,
+          onSelected: (index) => setState(() => _selectedPeriod = index),
         ),
         const SizedBox(height: AppSpacing.lg),
         const NeumorphicArchContainer(

@@ -69,8 +69,8 @@ class NeumorphicSculptedPanel extends StatelessWidget {
     required this.header,
     required this.child,
     this.cornerAction,
-    this.notchWidth = 76,
-    this.notchDepth = 58,
+    this.notchWidth = 80,
+    this.notchDepth = 64,
     this.contentPadding = const EdgeInsets.fromLTRB(22, 16, 22, 22),
   });
 
@@ -94,9 +94,9 @@ class NeumorphicSculptedPanel extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(22, 5, 8, 0),
+            padding: const EdgeInsets.fromLTRB(22, 6, 6, 0),
             child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
+              constraints: const BoxConstraints(minHeight: 54),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [

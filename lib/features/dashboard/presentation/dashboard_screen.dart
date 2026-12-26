@@ -77,14 +77,14 @@ class DashboardScreen extends StatelessWidget {
         children: [
           Icon(
             Icons.pie_chart_outline_rounded,
-            size: 18,
+            size: 20,
             color: neu.accentColor,
           ),
           const SizedBox(width: AppSpacing.xs),
           Flexible(
             child: Text(
               'Budget Overview',
-              style: textTheme.titleMedium,
+              style: textTheme.titleMedium?.copyWith(fontSize: 17),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -94,7 +94,8 @@ class DashboardScreen extends StatelessWidget {
       cornerAction: NeumorphicCircleButton(
         icon: Icons.account_balance_wallet_outlined,
         tooltip: 'Open Budget',
-        size: 48,
+        size: NeumorphicSizes.circleActionMd,
+        iconSize: NeumorphicSizes.iconMd,
         onPressed: () => context.go(AppRoutes.budget),
       ),
       child: Column(

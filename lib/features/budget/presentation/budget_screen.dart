@@ -4,6 +4,7 @@ import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/router/app_routes.dart';
 import 'package:student_planner/core/widgets/empty_state_view.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
@@ -15,20 +16,34 @@ class BudgetScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final neu = NeumorphicTheme.of(context);
 
     return ResponsiveScrollPage(
       children: [
         NeumorphicSculptedPanel(
-          header: Text(
-            'Budget Summary',
-            style: textTheme.titleMedium,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          header: Row(
+            children: [
+              Icon(
+                Icons.pie_chart_outline_rounded,
+                size: 20,
+                color: neu.accentColor,
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Flexible(
+                child: Text(
+                  'Budget Summary',
+                  style: textTheme.titleMedium?.copyWith(fontSize: 17),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
           ),
           cornerAction: NeumorphicCircleButton(
             icon: Icons.bar_chart_outlined,
             tooltip: 'Open Reports',
-            size: 48,
+            size: NeumorphicSizes.circleActionMd,
+            iconSize: NeumorphicSizes.iconMd,
             onPressed: () => context.go(AppRoutes.reports),
           ),
           child: NeumorphicRecessedBox(

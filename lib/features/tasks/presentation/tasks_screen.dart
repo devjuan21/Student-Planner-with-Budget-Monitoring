@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/widgets/empty_state_view.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
 
@@ -21,17 +21,10 @@ class _TasksScreenState extends State<TasksScreen> {
   Widget build(BuildContext context) {
     return ResponsiveScrollPage(
       children: [
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: [
-            for (var i = 0; i < _filters.length; i++)
-              NeumorphicPillButton(
-                label: _filters[i],
-                isSelected: _selectedFilter == i,
-                onPressed: () => setState(() => _selectedFilter = i),
-              ),
-          ],
+        NeumorphicSegmentedTrack(
+          labels: _filters,
+          selectedIndex: _selectedFilter,
+          onSelected: (index) => setState(() => _selectedFilter = index),
         ),
         const SizedBox(height: AppSpacing.lg),
         const NeumorphicOrganicContainer(

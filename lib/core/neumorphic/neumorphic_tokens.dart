@@ -1,5 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
+/// Centralized dimensions for Neumorphic circular actions, icons, and radii.
+abstract final class NeumorphicSizes {
+  static const double circleActionSm = 48;
+  static const double circleActionMd = 54;
+  static const double circleActionLg = 56;
+
+  static const double iconSm = 18;
+  static const double iconMd = 22;
+  static const double iconLg = 24;
+
+  static const double trackRadius = 30;
+  static const double pillRadius = 24;
+  static const double panelRadius = 24;
+}
+
 /// Shared Neumorphic Soft UI tokens supporting blush-pink light and deep-plum
 /// dark themes.
 ///
