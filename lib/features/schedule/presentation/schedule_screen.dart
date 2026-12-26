@@ -2,8 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_folder_panel.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
@@ -160,11 +159,34 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
                 filtered,
                 selectedDate,
               );
-              return NeumorphicFolderPanel(
-                tabLabel: '${_days[_selectedDayIndex]} Timetable',
-                tabIcon: Icons.view_week_outlined,
-                tabPosition: FolderTabPosition.left,
-                tabWidthRatio: 0.54,
+              return NeumorphicSculptedPanel(
+                header: Row(
+                  children: [
+                    Icon(
+                      Icons.view_week_outlined,
+                      size: 20,
+                      color: neu.accentColor,
+                    ),
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        '${_days[_selectedDayIndex]} Timetable',
+                        style: textTheme.titleMedium?.copyWith(fontSize: 17),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                  ],
+                ),
+                cornerAction: NeumorphicCircleButton(
+                  icon: Icons.add_rounded,
+                  tooltip: 'Add Schedule',
+                  size: NeumorphicSizes.circleActionMd,
+                  iconSize: NeumorphicSizes.iconMd,
+                  iconColor: neu.accentColor,
+                  onPressed: () =>
+                      showScheduleFormSheet(context, initialDate: selectedDate),
+                ),
                 child: occurrences.isEmpty
                     ? EmptyStateView(
                         icon: Icons.view_week_outlined,
@@ -239,11 +261,33 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
               );
             }
 
-            return NeumorphicFolderPanel(
-              tabLabel: 'Weekly Schedule',
-              tabIcon: Icons.view_week_outlined,
-              tabPosition: FolderTabPosition.left,
-              tabWidthRatio: 0.54,
+            return NeumorphicSculptedPanel(
+              header: Row(
+                children: [
+                  Icon(
+                    Icons.view_week_outlined,
+                    size: 20,
+                    color: neu.accentColor,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Flexible(
+                    child: Text(
+                      'Weekly Schedule',
+                      style: textTheme.titleMedium?.copyWith(fontSize: 17),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              cornerAction: NeumorphicCircleButton(
+                icon: Icons.add_rounded,
+                tooltip: 'Add Schedule',
+                size: NeumorphicSizes.circleActionMd,
+                iconSize: NeumorphicSizes.iconMd,
+                iconColor: neu.accentColor,
+                onPressed: () => showScheduleFormSheet(context),
+              ),
               child: totalWeekCount == 0
                   ? EmptyStateView(
                       icon: Icons.view_week_outlined,
