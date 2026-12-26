@@ -6,7 +6,6 @@ import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_painter.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
@@ -296,45 +295,41 @@ class _MonthGrid extends StatelessWidget {
     final totalCells = leadingBlanks + daysInMonth;
     final rows = (totalCells / 7).ceil();
 
-    return SecondarySurfaceContainer(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 14),
-      child: Column(
-        children: [
+    return Column(
+      children: [
+        Row(
+          children: [
+            for (final h in headers)
+              Expanded(
+                child: Center(
+                  child: Text(
+                    h,
+                    style: textTheme.labelSmall?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        for (var r = 0; r < rows; r++)
           Row(
             children: [
-              for (final h in headers)
+              for (var c = 0; c < 7; c++)
                 Expanded(
-                  child: Center(
-                    child: Text(
-                      h,
-                      style: textTheme.labelSmall?.copyWith(
-                        color: colorScheme.onSurfaceVariant,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
+                  child: _buildCell(
+                    r * 7 + c - leadingBlanks + 1,
+                    daysInMonth,
+                    neu,
+                    colorScheme,
+                    textTheme,
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
-          for (var r = 0; r < rows; r++)
-            Row(
-              children: [
-                for (var c = 0; c < 7; c++)
-                  Expanded(
-                    child: _buildCell(
-                      r * 7 + c - leadingBlanks + 1,
-                      daysInMonth,
-                      neu,
-                      colorScheme,
-                      textTheme,
-                    ),
-                  ),
-              ],
-            ),
-        ],
-      ),
+      ],
     );
   }
 
@@ -346,7 +341,7 @@ class _MonthGrid extends StatelessWidget {
     TextTheme textTheme,
   ) {
     if (dayNum < 1 || dayNum > daysInMonth) {
-      return const SizedBox(height: 44);
+      return const SizedBox(height: 40);
     }
     final date = DateTime(month.year, month.month, dayNum);
     final isSelected = AppFormatters.isSameDay(date, selectedDate);
@@ -356,69 +351,6 @@ class _MonthGrid extends StatelessWidget {
       (t) => t.dueDate != null && AppFormatters.isSameDay(t.dueDate!, date),
     );
 
-    Widget dayBadge;
-    if (isSelected) {
-      dayBadge = SizedBox(
-        width: 36,
-        height: 36,
-        child: NeumorphicSurface(
-          pathBuilder: (size) => NeumorphicPaths.roundedRect(
-            size: size,
-            radius: size.shortestSide / 2,
-          ),
-          isRecessed: false,
-          shadowIntensity: 0.85,
-          fillColor: neu.surfaceColor,
-          child: Center(
-            child: Text(
-              '$dayNum',
-              style: textTheme.labelLarge?.copyWith(
-                color: neu.accentColor,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      );
-    } else if (isToday) {
-      dayBadge = SizedBox(
-        width: 34,
-        height: 34,
-        child: NeumorphicSurface(
-          pathBuilder: (size) => NeumorphicPaths.roundedRect(
-            size: size,
-            radius: size.shortestSide / 2,
-          ),
-          isRecessed: true,
-          shadowIntensity: 0.55,
-          fillColor: neu.accentSoftColor,
-          child: Center(
-            child: Text(
-              '$dayNum',
-              style: textTheme.labelMedium?.copyWith(
-                color: neu.accentColor,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-          ),
-        ),
-      );
-    } else {
-      dayBadge = SizedBox(
-        width: 34,
-        height: 34,
-        child: Center(
-          child: Text(
-            '$dayNum',
-            style: textTheme.labelMedium?.copyWith(
-              color: colorScheme.onSurface,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      );
-    }
-
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: () => onSelectDate(date),
@@ -427,7 +359,51 @@ class _MonthGrid extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            dayBadge,
+            SizedBox(
+              width: 36,
+              height: 36,
+              child: isSelected
+                  ? NeumorphicSurface(
+                      pathBuilder: (size) =>
+                          NeumorphicPaths.roundedRect(size: size, radius: 14),
+                      isRecessed: true,
+                      shadowIntensity: 0.72,
+                      fillColor: neu.accentSoftColor,
+                      child: Center(
+                        child: Text(
+                          '$dayNum',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: neu.accentColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    )
+                  : isToday
+                  ? NeumorphicSurface(
+                      pathBuilder: (size) =>
+                          NeumorphicPaths.roundedRect(size: size, radius: 14),
+                      shadowIntensity: 0.65,
+                      child: Center(
+                        child: Text(
+                          '$dayNum',
+                          style: textTheme.labelMedium?.copyWith(
+                            color: neu.accentColor,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    )
+                  : Center(
+                      child: Text(
+                        '$dayNum',
+                        style: textTheme.labelMedium?.copyWith(
+                          color: colorScheme.onSurface,
+                          fontWeight: FontWeight.w500,
+                        ),
+                      ),
+                    ),
+            ),
             const SizedBox(height: 2),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
