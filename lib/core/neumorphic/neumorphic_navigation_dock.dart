@@ -4,15 +4,12 @@ import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/router/app_routes.dart';
 
-/// A floating, sculpted Neumorphic bottom navigation dock.
+/// A floating, sculpted Neumorphic bottom navigation dock with a concentric,
+/// symmetrically proportioned sliding active indicator.
 ///
-/// Features:
-/// - A continuous organic capsule silhouette with a smoothly animated upper
-///   crest that glides above the active destination.
-/// - Dual Neumorphic shadows (`(-4, -4, blur 12)` light and `(4, 4, blur 12)`
-///   dark) following the exact custom path contour.
-/// - An active destination combining a soft recessed socket with a raised
-///   circular medallion and accent-blue icon/label treatment.
+/// The active capsule's width and position are derived directly from the
+/// available dock width and destination count, maintaining equal breathing room
+/// at every position including the first (Dashboard) and last (Budget) tabs.
 class NeumorphicNavigationDock extends StatelessWidget {
   const NeumorphicNavigationDock({
     super.key,
@@ -25,8 +22,11 @@ class NeumorphicNavigationDock extends StatelessWidget {
   final int selectedIndex;
   final ValueChanged<int> onDestinationSelected;
 
-  static const double _crestHeight = 12;
-  static const double _dockHeight = 82;
+  static const double _dockHeight = 76;
+  static const double _dockOuterRadius = 30;
+  static const double _horizontalInset = 10;
+  static const double _verticalInset = 8;
+  static const double _indicatorRadius = _dockOuterRadius - _verticalInset;
 
   @override
   Widget build(BuildContext context) {
@@ -34,7 +34,7 @@ class NeumorphicNavigationDock extends StatelessWidget {
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     final animDuration = disableAnimations
         ? Duration.zero
-        : const Duration(milliseconds: 260);
+        : const Duration(milliseconds: 250);
 
     return DecoratedBox(
       decoration: BoxDecoration(
@@ -52,99 +52,90 @@ class NeumorphicNavigationDock extends StatelessWidget {
       child: SafeArea(
         top: false,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 12),
           child: Center(
             heightFactor: 1.0,
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 460),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final dockWidth = constraints.maxWidth;
-                  final itemCount = destinations.length;
-                  const horizontalInset = 10.0;
-                  final usableWidth = dockWidth - horizontalInset * 2;
-                  final slotWidth = usableWidth / itemCount;
-                  final targetCenterX =
-                      horizontalInset + slotWidth * (selectedIndex + 0.5);
+              child: SizedBox(
+                height: _dockHeight,
+                child: NeumorphicSurface(
+                  pathBuilder: (size) => NeumorphicPaths.roundedRect(
+                    size: size,
+                    radius: _dockOuterRadius,
+                  ),
+                  shadowIntensity: 0.88,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final dockWidth = constraints.maxWidth;
+                      final itemCount = destinations.length;
+                      final usableWidth = dockWidth - _horizontalInset * 2;
+                      final slotWidth = usableWidth / itemCount;
+                      final indicatorWidth = (slotWidth - 4).clamp(54.0, 72.0);
+                      final indicatorHeight = _dockHeight - _verticalInset * 2;
+                      final targetLeft =
+                          _horizontalInset +
+                          selectedIndex * slotWidth +
+                          (slotWidth - indicatorWidth) / 2;
 
-                  return TweenAnimationBuilder<double>(
-                    tween: Tween<double>(end: targetCenterX),
-                    duration: animDuration,
-                    curve: Curves.easeOutCubic,
-                    builder: (context, animatedCenterX, child) {
-                      return SizedBox(
-                        height: _dockHeight,
-                        child: CustomPaint(
-                          painter: _DockNeumorphicPainter(
-                            activeCenterX: animatedCenterX,
-                            crestHeight: _crestHeight,
-                            theme: neu,
+                      return Stack(
+                        children: [
+                          // Smoothly gliding concentric recessed Neumorphic capsule
+                          TweenAnimationBuilder<double>(
+                            tween: Tween<double>(end: targetLeft),
+                            duration: animDuration,
+                            curve: Curves.easeOutCubic,
+                            builder: (context, animatedLeft, child) {
+                              return Positioned(
+                                left: animatedLeft,
+                                top: _verticalInset,
+                                width: indicatorWidth,
+                                height: indicatorHeight,
+                                child: child!,
+                              );
+                            },
+                            child: NeumorphicSurface(
+                              pathBuilder: (size) =>
+                                  NeumorphicPaths.roundedRect(
+                                    size: size,
+                                    radius: _indicatorRadius,
+                                  ),
+                              isRecessed: true,
+                              shadowIntensity: 0.72,
+                              fillColor: neu.recessedColor,
+                              child: const SizedBox.expand(),
+                            ),
                           ),
-                          child: child,
-                        ),
+                          // Destination items aligned cleanly over their slots
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: _horizontalInset,
+                            ),
+                            child: Row(
+                              children: [
+                                for (var i = 0; i < itemCount; i++)
+                                  Expanded(
+                                    child: _DockDestinationItem(
+                                      destination: destinations[i],
+                                      isSelected: i == selectedIndex,
+                                      animationDuration: animDuration,
+                                      onTap: () => onDestinationSelected(i),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ],
                       );
                     },
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: horizontalInset,
-                      ),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < itemCount; i++)
-                            Expanded(
-                              child: _DockDestinationItem(
-                                destination: destinations[i],
-                                isSelected: i == selectedIndex,
-                                animationDuration: animDuration,
-                                onTap: () => onDestinationSelected(i),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  );
-                },
+                  ),
+                ),
               ),
             ),
           ),
         ),
       ),
     );
-  }
-}
-
-class _DockNeumorphicPainter extends CustomPainter {
-  const _DockNeumorphicPainter({
-    required this.activeCenterX,
-    required this.crestHeight,
-    required this.theme,
-  });
-
-  final double activeCenterX;
-  final double crestHeight;
-  final NeumorphicTheme theme;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final painter = NeumorphicPathPainter(
-      pathBuilder: (s) => NeumorphicPaths.floatingDock(
-        size: s,
-        activeCenterX: activeCenterX,
-        crestHeight: crestHeight,
-        crestHalfWidth: 40,
-        cornerRadius: 28,
-      ),
-      theme: theme,
-      shadowIntensity: 0.88,
-    );
-    painter.paint(canvas, size);
-  }
-
-  @override
-  bool shouldRepaint(covariant _DockNeumorphicPainter oldDelegate) {
-    return oldDelegate.activeCenterX != activeCenterX ||
-        oldDelegate.crestHeight != crestHeight ||
-        oldDelegate.theme != theme;
   }
 }
 
@@ -167,10 +158,7 @@ class _DockDestinationItem extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
 
-    final iconColor = isSelected
-        ? neu.accentColor
-        : colorScheme.onSurfaceVariant;
-    final labelColor = isSelected
+    final foregroundColor = isSelected
         ? neu.accentColor
         : colorScheme.onSurfaceVariant;
 
@@ -184,51 +172,21 @@ class _DockDestinationItem extends StatelessWidget {
         child: SizedBox(
           height: NeumorphicNavigationDock._dockHeight,
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.end,
+            mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Sculpted circular medallion lifted gently into the dock crest
-              AnimatedContainer(
+              AnimatedScale(
+                scale: isSelected ? 1.06 : 1.0,
                 duration: animationDuration,
                 curve: Curves.easeOutCubic,
-                transform: Matrix4.translationValues(0, isSelected ? -3 : 2, 0),
-                width: 44,
-                height: 44,
-                child: isSelected
-                    ? NeumorphicSurface(
-                        pathBuilder: (s) => NeumorphicPaths.roundedRect(
-                          size: s,
-                          radius: s.shortestSide / 2,
-                        ),
-                        isRecessed: true,
-                        shadowIntensity: 0.65,
-                        padding: const EdgeInsets.all(4),
-                        child: NeumorphicSurface(
-                          pathBuilder: (s) => NeumorphicPaths.roundedRect(
-                            size: s,
-                            radius: s.shortestSide / 2,
-                          ),
-                          shadowIntensity: 0.55,
-                          fillColor: neu.surfaceColor,
-                          child: Center(
-                            child: Icon(
-                              destination.selectedIcon,
-                              size: 21,
-                              color: iconColor,
-                            ),
-                          ),
-                        ),
-                      )
-                    : Center(
-                        child: Icon(
-                          destination.icon,
-                          size: 21,
-                          color: iconColor,
-                        ),
-                      ),
+                child: Icon(
+                  isSelected ? destination.selectedIcon : destination.icon,
+                  size: 22,
+                  color: foregroundColor,
+                ),
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 4),
               Padding(
-                padding: const EdgeInsets.only(bottom: 9, left: 2, right: 2),
+                padding: const EdgeInsets.symmetric(horizontal: 2),
                 child: AnimatedDefaultTextStyle(
                   duration: animationDuration,
                   curve: Curves.easeOutCubic,
@@ -236,7 +194,7 @@ class _DockDestinationItem extends StatelessWidget {
                       .copyWith(
                         fontSize: 11,
                         height: 1.15,
-                        color: labelColor,
+                        color: foregroundColor,
                         fontWeight: isSelected
                             ? FontWeight.w600
                             : FontWeight.w500,
