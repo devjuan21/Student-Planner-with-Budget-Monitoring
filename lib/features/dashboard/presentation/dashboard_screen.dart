@@ -2,9 +2,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_connected_folders.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_folder_panel.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/router/app_routes.dart';
 
@@ -15,17 +14,14 @@ class DashboardScreen extends StatelessWidget {
   Widget build(BuildContext context) {
     final width = MediaQuery.sizeOf(context).width;
     final horizontalPadding = AppSpacing.horizontalGutter(width);
-    final isWide = width >= 720;
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
     final neu = NeumorphicTheme.of(context);
 
-    final scheduleFolder = NeumorphicFolderPanel(
-      tabLabel: "Today's Schedule",
-      tabIcon: Icons.view_week_outlined,
-      tabPosition: FolderTabPosition.left,
-      tabWidthRatio: 0.56,
-      child: Column(
+    final connectedFolders = NeumorphicConnectedFolders(
+      topTabLabel: "Today's Schedule",
+      topTabIcon: Icons.view_week_outlined,
+      topChild: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('No classes scheduled yet', style: textTheme.titleMedium),
@@ -44,14 +40,9 @@ class DashboardScreen extends StatelessWidget {
           ),
         ],
       ),
-    );
-
-    final tasksFolder = NeumorphicFolderPanel(
-      tabLabel: 'Upcoming Tasks',
-      tabIcon: Icons.check_circle_outline,
-      tabPosition: FolderTabPosition.right,
-      tabWidthRatio: 0.54,
-      child: Column(
+      bottomTabLabel: 'Upcoming Tasks',
+      bottomTabIcon: Icons.check_circle_outline,
+      bottomChild: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text('No tasks recorded yet', style: textTheme.titleMedium),
@@ -233,21 +224,8 @@ class DashboardScreen extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              // Folder-shaped Schedule & Tasks panels
-              if (isWide)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(child: scheduleFolder),
-                    const SizedBox(width: AppSpacing.lg),
-                    Expanded(child: tasksFolder),
-                  ],
-                )
-              else ...[
-                scheduleFolder,
-                const SizedBox(height: AppSpacing.lg),
-                tasksFolder,
-              ],
+              // Vertically connected inverted (top) + normal (bottom) folders
+              connectedFolders,
               const SizedBox(height: AppSpacing.lg),
 
               // Sculpted geometric Budget Overview

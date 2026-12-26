@@ -2,8 +2,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/app/app.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_connected_folders.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
-import 'package:student_planner/core/neumorphic/neumorphic_folder_panel.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_navigation_dock.dart';
 
 void main() {
@@ -21,7 +21,9 @@ void main() {
       final dock = find.byType(NeumorphicNavigationDock);
       expect(dock, findsOneWidget);
       expect(find.byType(NavigationRail), findsNothing);
-      expect(find.byType(NeumorphicFolderPanel), findsNWidgets(2));
+      expect(find.byType(NeumorphicConnectedFolders), findsOneWidget);
+      expect(find.text("Today's Schedule"), findsOneWidget);
+      expect(find.text('Upcoming Tasks'), findsOneWidget);
       await tester.scrollUntilVisible(
         find.byType(NeumorphicSculptedPanel),
         200,

@@ -305,6 +305,92 @@ abstract final class NeumorphicPaths {
       ..close();
   }
 
+  /// Builds the shared S-curve seam path connecting an inverted top folder
+  /// (bottom-left tab) to a normal bottom folder (top-right tab).
+  static Path interlockingSeam({
+    required double width,
+    required double seamTop,
+    required double tabHeight,
+    double splitRatio = 0.5,
+    double slope = 28,
+  }) {
+    final seamBottom = seamTop + tabHeight;
+    final splitX = (width * splitRatio)
+        .clamp(slope + 24.0, math.max(slope + 24.0, width - slope - 24.0))
+        .toDouble();
+    final leftKnee = splitX - slope / 2;
+    final rightKnee = splitX + slope / 2;
+
+    return Path()
+      ..moveTo(0, seamBottom)
+      ..lineTo(leftKnee, seamBottom)
+      ..cubicTo(splitX, seamBottom, splitX, seamTop, rightKnee, seamTop)
+      ..lineTo(width, seamTop);
+  }
+
+  /// Builds the top inverted folder silhouette whose tab sits on the bottom-left
+  /// edge and meets [connectedBottomFolder] along the exact shared S-curve seam.
+  static Path invertedTopFolder({
+    required Size size,
+    required double seamTop,
+    required double tabHeight,
+    double splitRatio = 0.5,
+    double slope = 28,
+    double cornerRadius = 24,
+  }) {
+    final w = size.width;
+    final r = math.min(cornerRadius, math.min(w, seamTop) / 2);
+    final seamBottom = seamTop + tabHeight;
+    final splitX = (w * splitRatio)
+        .clamp(slope + 24.0, math.max(slope + 24.0, w - slope - 24.0))
+        .toDouble();
+    final leftKnee = splitX - slope / 2;
+    final rightKnee = splitX + slope / 2;
+
+    return Path()
+      ..moveTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..lineTo(w - r, 0)
+      ..quadraticBezierTo(w, 0, w, r)
+      ..lineTo(w, seamTop)
+      ..lineTo(rightKnee, seamTop)
+      ..cubicTo(splitX, seamTop, splitX, seamBottom, leftKnee, seamBottom)
+      ..lineTo(0, seamBottom)
+      ..close();
+  }
+
+  /// Builds the bottom normal folder silhouette whose tab sits on the top-right
+  /// edge and interlocks flush with [invertedTopFolder] along the shared seam.
+  static Path connectedBottomFolder({
+    required Size size,
+    required double seamTop,
+    required double tabHeight,
+    double splitRatio = 0.5,
+    double slope = 28,
+    double cornerRadius = 24,
+  }) {
+    final w = size.width;
+    final h = size.height;
+    final seamBottom = seamTop + tabHeight;
+    final r = math.min(cornerRadius, math.min(w, h - seamBottom) / 2);
+    final splitX = (w * splitRatio)
+        .clamp(slope + 24.0, math.max(slope + 24.0, w - slope - 24.0))
+        .toDouble();
+    final leftKnee = splitX - slope / 2;
+    final rightKnee = splitX + slope / 2;
+
+    return Path()
+      ..moveTo(0, seamBottom)
+      ..lineTo(leftKnee, seamBottom)
+      ..cubicTo(splitX, seamBottom, splitX, seamTop, rightKnee, seamTop)
+      ..lineTo(w, seamTop)
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..close();
+  }
+
   /// Builds a rounded rectangle or pill [Path].
   static Path roundedRect({required Size size, required double radius}) {
     final clamped = math.min(radius, math.min(size.width, size.height) / 2);
