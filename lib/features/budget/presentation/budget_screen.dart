@@ -42,8 +42,8 @@ class BudgetScreen extends StatelessWidget {
           cornerAction: NeumorphicCircleButton(
             icon: Icons.bar_chart_outlined,
             tooltip: 'Open Reports',
-            size: NeumorphicSizes.circleActionSm,
-            iconSize: 20,
+            size: 52,
+            iconSize: 22,
             iconColor: neu.accentColor,
             onPressed: () => context.go(AppRoutes.reports),
           ),

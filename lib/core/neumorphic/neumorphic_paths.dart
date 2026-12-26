@@ -211,6 +211,71 @@ abstract final class NeumorphicPaths {
       ..close();
   }
 
+  /// Builds a sculpted geometric panel with a true G1-continuous concentric
+  /// circular pocket at the top-right corner, designed to cradle a circular
+  /// button of diameter [actionSize] positioned at `(top: 0, right: 0)`.
+  ///
+  /// The concave pocket arc shares the exact center `(w - actionSize/2,
+  /// actionSize/2)` with the circular button, maintaining a uniform [gap]
+  /// along the entire curved transition into the top and right edges.
+  static Path cornerPocket({
+    required Size size,
+    double actionSize = 52,
+    double gap = 8,
+    double filletRadius = 16,
+    double cornerRadius = 28,
+  }) {
+    final w = size.width;
+    final h = size.height;
+    final r = math.min(cornerRadius, math.min(w, h) / 3);
+    final btnR = actionSize / 2;
+    final pocketR = btnR + gap;
+    final filletR = math.min(filletRadius, btnR - 2);
+
+    final cx = w - btnR;
+    final cy = btnR;
+
+    final dist = pocketR + filletR;
+    final dy = cy - filletR;
+    final dx = math.sqrt(math.max(0, dist * dist - dy * dy));
+    final t = filletR / dist;
+
+    // Top fillet: tangent to y = 0 at (fx, 0), meets pocket arc at P1.
+    final fx = cx - dx;
+    final p1x = fx + t * dx;
+    final p1y = filletR + t * dy;
+
+    // Right fillet: symmetric mirror, meets pocket arc at P2 and x = w at (w, fy).
+    final fy = cy + dx;
+    final p2x = (w - filletR) - t * dy;
+    final p2y = fy - t * dx;
+
+    return Path()
+      ..moveTo(0, r)
+      ..quadraticBezierTo(0, 0, r, 0)
+      ..lineTo(fx, 0)
+      ..arcToPoint(
+        Offset(p1x, p1y),
+        radius: Radius.circular(filletR),
+        clockwise: true,
+      )
+      ..arcToPoint(
+        Offset(p2x, p2y),
+        radius: Radius.circular(pocketR),
+        clockwise: false,
+      )
+      ..arcToPoint(
+        Offset(w, fy),
+        radius: Radius.circular(filletR),
+        clockwise: true,
+      )
+      ..lineTo(w, h - r)
+      ..quadraticBezierTo(w, h, w - r, h)
+      ..lineTo(r, h)
+      ..quadraticBezierTo(0, h, 0, h - r)
+      ..close();
+  }
+
   /// Builds a sculpted geometric panel with a subtle curved cutout/shoulder
   /// at the top-right corner, suitable for primary overview sections.
   static Path sculptedShoulder({

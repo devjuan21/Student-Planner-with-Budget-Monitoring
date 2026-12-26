@@ -61,70 +61,69 @@ class NeumorphicArchContainer extends StatelessWidget {
   }
 }
 
-/// Folder-inspired sculpted container with an upper-left curved tab and a
-/// floating circular action button intentionally overlapping the upper-right
-/// boundary of the card.
+/// Sculpted folder-inspired container whose upper-right contour forms a true
+/// concentric circular pocket around its paired circular action button.
+///
+/// The card path and circular button share the exact center
+/// `(width - actionSize/2, actionSize/2)` so both shapes read as one
+/// coordinated Neumorphic composition.
 class NeumorphicSculptedPanel extends StatelessWidget {
   const NeumorphicSculptedPanel({
     super.key,
     required this.header,
     required this.child,
     this.cornerAction,
-    this.tabHeight = 20,
-    this.tabWidthRatio = 0.42,
-    this.actionSize = 48,
-    this.contentPadding = const EdgeInsets.fromLTRB(20, 16, 20, 20),
+    this.actionSize = 52,
+    this.pocketGap = 8,
+    this.contentPadding = const EdgeInsets.fromLTRB(20, 18, 20, 20),
   });
 
   final Widget header;
   final Widget child;
   final Widget? cornerAction;
-  final double tabHeight;
-  final double tabWidthRatio;
   final double actionSize;
+  final double pocketGap;
   final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
-    // Center the floating action vertically on the folder's upper-right edge
-    // (y = tabHeight) so roughly half protrudes above and half overlaps inside.
-    final actionTop = tabHeight - (actionSize / 2);
+    final headerRightClearance = cornerAction != null
+        ? actionSize + pocketGap + 24
+        : 20.0;
 
-    return Padding(
-      padding: EdgeInsets.only(top: actionTop < 0 ? -actionTop + 2 : 0),
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          NeumorphicSurface(
-            pathBuilder: (size) => NeumorphicPaths.folder(
-              size: size,
-              tabPosition: FolderTabPosition.left,
-              tabWidthRatio: tabWidthRatio,
-              tabHeight: tabHeight,
-              cornerRadius: 24,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(height: tabHeight),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    20,
-                    16,
-                    cornerAction != null ? actionSize + 14 : 20,
-                    0,
-                  ),
-                  child: header,
-                ),
-                Padding(padding: contentPadding, child: child),
-              ],
-            ),
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        NeumorphicSurface(
+          pathBuilder: (size) => NeumorphicPaths.cornerPocket(
+            size: size,
+            actionSize: actionSize,
+            gap: pocketGap,
           ),
-          if (cornerAction != null)
-            Positioned(top: actionTop, right: -6, child: cornerAction!),
-        ],
-      ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: EdgeInsets.fromLTRB(20, 20, headerRightClearance, 0),
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: actionSize - 16),
+                  child: Align(alignment: Alignment.centerLeft, child: header),
+                ),
+              ),
+              Padding(padding: contentPadding, child: child),
+            ],
+          ),
+        ),
+        if (cornerAction != null)
+          Positioned(
+            top: 0,
+            right: 0,
+            width: actionSize,
+            height: actionSize,
+            child: cornerAction!,
+          ),
+      ],
     );
   }
 }
