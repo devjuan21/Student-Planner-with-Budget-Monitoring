@@ -73,27 +73,33 @@ class DashboardScreen extends StatelessWidget {
     );
 
     final budgetOverview = NeumorphicSculptedPanel(
+      header: Row(
+        children: [
+          Icon(
+            Icons.pie_chart_outline_rounded,
+            size: 18,
+            color: neu.accentColor,
+          ),
+          const SizedBox(width: AppSpacing.xs),
+          Flexible(
+            child: Text(
+              'Budget Overview',
+              style: textTheme.titleMedium,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
       cornerAction: NeumorphicCircleButton(
         icon: Icons.account_balance_wallet_outlined,
         tooltip: 'Open Budget',
-        size: 50,
+        size: 48,
         onPressed: () => context.go(AppRoutes.budget),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Icon(
-                Icons.pie_chart_outline_rounded,
-                size: 18,
-                color: neu.accentColor,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Text('Budget Overview', style: textTheme.titleMedium),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.md),
           NeumorphicRecessedBox(
             borderRadius: 20,
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),

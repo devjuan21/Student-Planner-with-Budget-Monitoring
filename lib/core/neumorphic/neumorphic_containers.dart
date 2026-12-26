@@ -62,40 +62,56 @@ class NeumorphicArchContainer extends StatelessWidget {
 }
 
 /// Sculpted geometric container featuring a curved upper-right shoulder
-/// silhouette that naturally frames an optional corner action or badge.
+/// silhouette that naturally frames an aligned header and corner action.
 class NeumorphicSculptedPanel extends StatelessWidget {
   const NeumorphicSculptedPanel({
     super.key,
+    required this.header,
     required this.child,
     this.cornerAction,
-    this.notchWidth = 72,
-    this.notchDepth = 48,
-    this.padding = const EdgeInsets.fromLTRB(22, 22, 22, 22),
+    this.notchWidth = 76,
+    this.notchDepth = 58,
+    this.contentPadding = const EdgeInsets.fromLTRB(22, 16, 22, 22),
   });
 
+  final Widget header;
   final Widget child;
   final Widget? cornerAction;
   final double notchWidth;
   final double notchDepth;
-  final EdgeInsetsGeometry padding;
+  final EdgeInsetsGeometry contentPadding;
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        NeumorphicSurface(
-          pathBuilder: (size) => NeumorphicPaths.sculptedShoulder(
-            size: size,
-            notchWidth: notchWidth,
-            notchDepth: notchDepth,
+    return NeumorphicSurface(
+      pathBuilder: (size) => NeumorphicPaths.sculptedShoulder(
+        size: size,
+        notchWidth: notchWidth,
+        notchDepth: notchDepth,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(22, 5, 8, 0),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 48),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [
+                  Expanded(child: header),
+                  if (cornerAction != null) ...[
+                    const SizedBox(width: 16),
+                    cornerAction!,
+                  ],
+                ],
+              ),
+            ),
           ),
-          padding: padding,
-          child: child,
-        ),
-        if (cornerAction != null)
-          Positioned(top: -2, right: 0, child: cornerAction!),
-      ],
+          Padding(padding: contentPadding, child: child),
+        ],
+      ),
     );
   }
 }

@@ -19,39 +19,35 @@ class BudgetScreen extends StatelessWidget {
     return ResponsiveScrollPage(
       children: [
         NeumorphicSculptedPanel(
+          header: Text(
+            'Budget Summary',
+            style: textTheme.titleMedium,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
           cornerAction: NeumorphicCircleButton(
             icon: Icons.bar_chart_outlined,
             tooltip: 'Open Reports',
-            size: 50,
+            size: 48,
             onPressed: () => context.go(AppRoutes.reports),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Budget Summary', style: textTheme.titleMedium),
-              const SizedBox(height: AppSpacing.md),
-              NeumorphicRecessedBox(
-                borderRadius: 20,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 18,
-                  vertical: 16,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        'Available Budget',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
+          child: NeumorphicRecessedBox(
+            borderRadius: 20,
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'Available Budget',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: colorScheme.onSurfaceVariant,
                     ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Text('—', style: textTheme.headlineSmall),
-                  ],
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(width: AppSpacing.sm),
+                Text('—', style: textTheme.headlineSmall),
+              ],
+            ),
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
