@@ -5,17 +5,121 @@ import 'package:student_planner/app/app.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_connected_folders.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_navigation_dock.dart';
+import 'package:student_planner/core/providers/app_providers.dart';
+import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/features/budget/models/budget_transaction.dart';
+import 'package:student_planner/features/budget/repositories/budget_repository.dart';
+import 'package:student_planner/features/schedule/models/schedule_entry.dart';
+import 'package:student_planner/features/schedule/repositories/schedule_repository.dart';
+import 'package:student_planner/features/settings/models/app_settings.dart';
+import 'package:student_planner/features/settings/repositories/settings_repository.dart';
+import 'package:student_planner/features/tasks/models/task_item.dart';
+import 'package:student_planner/features/tasks/repositories/task_repository.dart';
+
+class _FakeScheduleRepo implements ScheduleRepository {
+  final Map<String, ScheduleEntry> _items = {};
+
+  @override
+  Future<List<ScheduleEntry>> fetchAll() async =>
+      _items.values.toList(growable: false);
+
+  @override
+  Future<void> upsert(ScheduleEntry entry) async => _items[entry.id] = entry;
+
+  @override
+  Future<void> deleteById(String id) async => _items.remove(id);
+
+  @override
+  Future<void> excludeOccurrence(ScheduleEntry series, DateTime date) async {
+    final iso = AppFormatters.dateToIso(date);
+    _items[series.id] = series.copyWith(
+      excludedDates: [...series.excludedDates, iso],
+    );
+  }
+}
+
+class _FakeTaskRepo implements TaskRepository {
+  final Map<String, TaskItem> _items = {};
+
+  @override
+  Future<List<TaskItem>> fetchAll() async =>
+      _items.values.toList(growable: false);
+
+  @override
+  Future<void> upsert(TaskItem task) async => _items[task.id] = task;
+
+  @override
+  Future<void> deleteById(String id) async => _items.remove(id);
+}
+
+class _FakeBudgetRepo implements BudgetRepository {
+  final Map<String, BudgetTransaction> _txs = {};
+  final Map<String, MonthlyBudgetConfig> _configs = {};
+  final Map<String, BudgetCategory> _cats = {};
+
+  @override
+  Future<List<BudgetTransaction>> fetchAll() async =>
+      _txs.values.toList(growable: false);
+
+  @override
+  Future<void> upsertTransaction(BudgetTransaction tx) async =>
+      _txs[tx.id] = tx;
+
+  @override
+  Future<void> deleteTransaction(String id) async => _txs.remove(id);
+
+  @override
+  Future<List<MonthlyBudgetConfig>> fetchAllMonthlyConfigs() async =>
+      _configs.values.toList(growable: false);
+
+  @override
+  Future<void> upsertMonthlyConfig(MonthlyBudgetConfig config) async =>
+      _configs[config.yearMonth] = config;
+
+  @override
+  Future<List<BudgetCategory>> fetchCustomCategories() async =>
+      _cats.values.toList(growable: false);
+
+  @override
+  Future<void> upsertCustomCategory(BudgetCategory category) async =>
+      _cats[category.id] = category;
+
+  @override
+  Future<void> deleteCustomCategory(String id) async => _cats.remove(id);
+}
+
+class _FakeSettingsRepo implements SettingsRepository {
+  AppSettings _settings = const AppSettings();
+
+  @override
+  Future<AppSettings> loadSettings() async => _settings;
+
+  @override
+  Future<void> saveSettings(AppSettings settings) async => _settings = settings;
+}
+
+ProviderScope _buildTestApp() {
+  return ProviderScope(
+    overrides: [
+      scheduleRepositoryProvider.overrideWithValue(_FakeScheduleRepo()),
+      taskRepositoryProvider.overrideWithValue(_FakeTaskRepo()),
+      budgetRepositoryProvider.overrideWithValue(_FakeBudgetRepo()),
+      settingsRepositoryProvider.overrideWithValue(_FakeSettingsRepo()),
+    ],
+    child: const StudentPlannerApp(),
+  );
+}
 
 void main() {
   testWidgets(
-    'renders floating Neumorphic dock and switches all 5 compact destinations',
+    'renders floating dock, switches all 5 destinations, and persists theme',
     (tester) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
 
-      await tester.pumpWidget(const ProviderScope(child: StudentPlannerApp()));
+      await tester.pumpWidget(_buildTestApp());
       await tester.pumpAndSettle();
 
       final dock = find.byType(NeumorphicNavigationDock);
@@ -31,7 +135,6 @@ void main() {
       );
       expect(find.byType(NeumorphicSculptedPanel), findsOneWidget);
 
-      // Verify all 5 destinations exist inside the dock and work cleanly
       await tester.tap(
         find.descendant(of: dock, matching: find.text('Schedule')),
       );
@@ -72,13 +175,46 @@ void main() {
     },
   );
 
+  testWidgets('creating a task updates both Tasks screen and Dashboard', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(412, 915);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(_buildTestApp());
+    await tester.pumpAndSettle();
+
+    // Open New Task sheet from Dashboard quick action
+    await tester.tap(find.text('+ Task'));
+    await tester.pumpAndSettle();
+    expect(find.text('New Task'), findsOneWidget);
+
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Task Title *'),
+      'Submit Physics Lab',
+    );
+    await tester.tap(find.text('Save Task'));
+    await tester.pumpAndSettle();
+
+    // Appears immediately on Dashboard connected folder
+    expect(find.text('Submit Physics Lab'), findsOneWidget);
+
+    // Also appears on Tasks screen
+    final dock = find.byType(NeumorphicNavigationDock);
+    await tester.tap(find.descendant(of: dock, matching: find.text('Tasks')));
+    await tester.pumpAndSettle();
+    expect(find.text('Submit Physics Lab'), findsOneWidget);
+  });
+
   testWidgets('renders NavigationRail on wider viewports', (tester) async {
     tester.view.physicalSize = const Size(900, 800);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
-    await tester.pumpWidget(const ProviderScope(child: StudentPlannerApp()));
+    await tester.pumpWidget(_buildTestApp());
     await tester.pumpAndSettle();
 
     expect(find.byType(NavigationRail), findsOneWidget);

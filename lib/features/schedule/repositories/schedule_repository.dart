@@ -1,13 +1,55 @@
+import 'package:sqflite/sqflite.dart';
+import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/data/database/app_database.dart';
 import 'package:student_planner/data/repositories/base_repository.dart';
 import 'package:student_planner/features/schedule/models/schedule_entry.dart';
 
 /// Repository contract for managing schedule entries.
 abstract interface class ScheduleRepository
-    implements BaseRepository<ScheduleEntry> {}
+    implements BaseRepository<ScheduleEntry> {
+  Future<void> upsert(ScheduleEntry entry);
+  Future<void> deleteById(String id);
+  Future<void> excludeOccurrence(ScheduleEntry series, DateTime occurrenceDate);
+}
 
-class LocalScheduleRepository implements ScheduleRepository {
-  const LocalScheduleRepository();
+class SqliteScheduleRepository implements ScheduleRepository {
+  const SqliteScheduleRepository(this._database);
+
+  final AppDatabase _database;
 
   @override
-  Future<List<ScheduleEntry>> fetchAll() async => const <ScheduleEntry>[];
+  Future<List<ScheduleEntry>> fetchAll() async {
+    final rows = await _database.raw.query(
+      'schedules',
+      orderBy: 'date_iso ASC, start_minutes ASC',
+    );
+    return rows.map(ScheduleEntry.fromMap).toList(growable: false);
+  }
+
+  @override
+  Future<void> upsert(ScheduleEntry entry) async {
+    await _database.raw.insert(
+      'schedules',
+      entry.toMap(),
+      conflictAlgorithm: ConflictAlgorithm.replace,
+    );
+  }
+
+  @override
+  Future<void> deleteById(String id) async {
+    await _database.raw.delete('schedules', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> excludeOccurrence(
+    ScheduleEntry series,
+    DateTime occurrenceDate,
+  ) async {
+    final iso = AppFormatters.dateToIso(occurrenceDate);
+    if (series.excludedDates.contains(iso)) return;
+    final updated = series.copyWith(
+      excludedDates: <String>[...series.excludedDates, iso],
+    );
+    await upsert(updated);
+  }
 }

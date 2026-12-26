@@ -1,11 +1,14 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
-import 'package:student_planner/core/theme/theme_mode_provider.dart';
+import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
+import 'package:student_planner/data/database/database_provider.dart';
+import 'package:student_planner/features/settings/models/app_settings.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -15,17 +18,21 @@ class SettingsScreen extends ConsumerWidget {
     ThemeMode.light,
     ThemeMode.dark,
   ];
-  static const List<String> _labels = <String>['System', 'Light', 'Dark'];
+  static const List<String> _modeLabels = <String>['System', 'Light', 'Dark'];
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final themeMode = ref.watch(themeModeProvider);
-    final selectedIndex = _modes.indexOf(themeMode);
+    final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final selectedThemeIndex = _modes.indexOf(settings.themeMode);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
+    Future<void> save(AppSettings next) =>
+        ref.read(settingsProvider.notifier).updateSettings(next);
+
     return ResponsiveScrollPage(
       children: [
+        // Appearance
         NeumorphicOrganicContainer(
           preset: OrganicRadiusPreset.editorial,
           padding: const EdgeInsets.all(22),
@@ -42,38 +49,356 @@ class SettingsScreen extends ConsumerWidget {
               ),
               const SizedBox(height: AppSpacing.md),
               NeumorphicSegmentedTrack(
-                labels: _labels,
-                selectedIndex: selectedIndex < 0 ? 0 : selectedIndex,
+                labels: _modeLabels,
+                selectedIndex: selectedThemeIndex < 0 ? 0 : selectedThemeIndex,
                 onSelected: (index) => ref
-                    .read(themeModeProvider.notifier)
+                    .read(settingsProvider.notifier)
                     .setThemeMode(_modes[index]),
               ),
             ],
           ),
         ),
         const SizedBox(height: AppSpacing.lg),
+
+        // Preferences
+        NeumorphicRecessedBox(
+          borderRadius: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('Preferences', style: textTheme.titleMedium),
+              ),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Currency'),
+                trailing: DropdownButton<String>(
+                  value: settings.currencyCode,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final c in supportedCurrencies)
+                      DropdownMenuItem(value: c.code, child: Text(c.label)),
+                  ],
+                  onChanged: (code) {
+                    if (code == null) return;
+                    final opt = supportedCurrencies.firstWhere(
+                      (c) => c.code == code,
+                    );
+                    save(
+                      settings.copyWith(
+                        currencyCode: opt.code,
+                        currencySymbol: opt.symbol,
+                      ),
+                    );
+                  },
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Week Starts On'),
+                trailing: DropdownButton<int>(
+                  value: settings.weekStartDay,
+                  underline: const SizedBox.shrink(),
+                  items: const [
+                    DropdownMenuItem(
+                      value: DateTime.monday,
+                      child: Text('Monday'),
+                    ),
+                    DropdownMenuItem(
+                      value: DateTime.sunday,
+                      child: Text('Sunday'),
+                    ),
+                  ],
+                  onChanged: (day) {
+                    if (day != null) save(settings.copyWith(weekStartDay: day));
+                  },
+                ),
+              ),
+              const Divider(),
+              ListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Date Format'),
+                trailing: DropdownButton<String>(
+                  value: supportedDateFormats.contains(settings.dateFormat)
+                      ? settings.dateFormat
+                      : supportedDateFormats.first,
+                  underline: const SizedBox.shrink(),
+                  items: [
+                    for (final fmt in supportedDateFormats)
+                      DropdownMenuItem(value: fmt, child: Text(fmt)),
+                  ],
+                  onChanged: (fmt) {
+                    if (fmt != null) save(settings.copyWith(dateFormat: fmt));
+                  },
+                ),
+              ),
+              const Divider(),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('24-Hour Time'),
+                value: settings.use24HourTime,
+                onChanged: (v) => save(settings.copyWith(use24HourTime: v)),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Notifications
+        NeumorphicRecessedBox(
+          borderRadius: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('Notifications', style: textTheme.titleMedium),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Enable Reminders'),
+                value: settings.notificationsEnabled,
+                onChanged: (v) async {
+                  if (v) {
+                    await ref
+                        .read(notificationSchedulerProvider)
+                        .requestPermission();
+                  }
+                  await save(settings.copyWith(notificationsEnabled: v));
+                },
+              ),
+              if (settings.notificationsEnabled) ...[
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Class & Event Reminders'),
+                  value: settings.classRemindersEnabled,
+                  onChanged: (v) =>
+                      save(settings.copyWith(classRemindersEnabled: v)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Task Deadline Reminders'),
+                  value: settings.taskRemindersEnabled,
+                  onChanged: (v) =>
+                      save(settings.copyWith(taskRemindersEnabled: v)),
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Exam Reminders'),
+                  value: settings.examRemindersEnabled,
+                  onChanged: (v) =>
+                      save(settings.copyWith(examRemindersEnabled: v)),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                NeumorphicPillButton(
+                  label: 'Send Test Notification',
+                  icon: Icons.notifications_active_outlined,
+                  onPressed: () async {
+                    final scheduler = ref.read(notificationSchedulerProvider);
+                    await scheduler.requestPermission();
+                    await scheduler.showTestNotification();
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text('Test notification sent.'),
+                        ),
+                      );
+                    }
+                  },
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // Data Management (Export / Backup / Restore / Clear)
+        NeumorphicRecessedBox(
+          borderRadius: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Data Management', style: textTheme.titleMedium),
+              const SizedBox(height: AppSpacing.sm),
+              Wrap(
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xs,
+                children: [
+                  NeumorphicPillButton(
+                    label: 'Export JSON',
+                    icon: Icons.upload_file_outlined,
+                    onPressed: () async {
+                      try {
+                        final file = await ref
+                            .read(backupServiceProvider)
+                            .exportJsonBackup();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Exported to ${file.path}')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Export failed: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  NeumorphicPillButton(
+                    label: 'Backup DB',
+                    icon: Icons.storage_outlined,
+                    onPressed: () async {
+                      try {
+                        final file = await ref
+                            .read(backupServiceProvider)
+                            .backupDatabaseFile();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('Database backed up: ${file.path}'),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Backup failed: $e')),
+                          );
+                        }
+                      }
+                    },
+                  ),
+                  NeumorphicPillButton(
+                    label: 'Restore JSON',
+                    icon: Icons.restore_rounded,
+                    onPressed: () => _showRestoreDialog(context, ref),
+                  ),
+                  NeumorphicPillButton(
+                    label: 'Clear Data',
+                    icon: Icons.delete_sweep_outlined,
+                    onPressed: () => _confirmClearAllData(context, ref),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.lg),
+
+        // About
         const NeumorphicRecessedBox(
           borderRadius: 24,
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 8),
+          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 10),
           child: Column(
             children: [
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.notifications_none_outlined),
-                title: Text('Notifications'),
-                subtitle: Text('Reminder preferences will be configured here.'),
+                leading: Icon(Icons.info_outline_rounded),
+                title: Text('Student Planner & Budget Tracker'),
+                subtitle: Text('Version 1.0.0 • Local SQLite Storage'),
               ),
               Divider(),
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.cloud_off_outlined),
-                title: Text('Cloud Sync'),
-                subtitle: Text('Not configured yet.'),
+                leading: Icon(Icons.lock_outline_rounded),
+                title: Text('Privacy'),
+                subtitle: Text(
+                  'All schedules, tasks, and financial records remain stored locally on your device.',
+                ),
               ),
             ],
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _showRestoreDialog(BuildContext context, WidgetRef ref) async {
+    final backups = await ref.read(backupServiceProvider).listJsonBackups();
+    if (!context.mounted) return;
+    if (backups.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No JSON backup files found yet.')),
+      );
+      return;
+    }
+
+    final selectedPath = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Restore Backup'),
+        content: SizedBox(
+          width: double.maxFinite,
+          child: ListView.builder(
+            shrinkWrap: true,
+            itemCount: backups.length,
+            itemBuilder: (_, i) => ListTile(
+              title: Text(backups[i].name),
+              subtitle: Text('${backups[i].sizeBytes} bytes'),
+              onTap: () => Navigator.of(ctx).pop(backups[i].path),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(),
+            child: const Text('Cancel'),
+          ),
+        ],
+      ),
+    );
+    if (selectedPath == null || !context.mounted) return;
+
+    await ref.read(backupServiceProvider).restoreFromJsonFile(selectedPath);
+    await ref.read(settingsProvider.notifier).reload();
+    await ref.read(schedulesProvider.notifier).reload();
+    await ref.read(tasksProvider.notifier).reload();
+    await ref.read(budgetProvider.notifier).reload();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Backup restored successfully.')),
+      );
+    }
+  }
+
+  Future<void> _confirmClearAllData(BuildContext context, WidgetRef ref) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Clear All Data'),
+        content: const Text(
+          'This will permanently delete all schedules, tasks, and budget records. Preferences will be kept.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Clear All'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
+    await ref.read(appDatabaseProvider).clearAllUserData();
+    await ref.read(notificationSchedulerProvider).cancelAll();
+    await ref.read(schedulesProvider.notifier).reload();
+    await ref.read(tasksProvider.notifier).reload();
+    await ref.read(budgetProvider.notifier).reload();
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('All user records cleared.')),
+      );
+    }
   }
 }

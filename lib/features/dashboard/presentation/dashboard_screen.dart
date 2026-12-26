@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
@@ -5,10 +6,26 @@ import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_connected_folders.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_containers.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
+import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/router/app_routes.dart';
+import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/features/budget/models/budget_transaction.dart';
+import 'package:student_planner/features/budget/presentation/budget_form_sheets.dart';
+import 'package:student_planner/features/schedule/presentation/schedule_form_sheet.dart';
+import 'package:student_planner/features/schedule/services/schedule_service.dart';
+import 'package:student_planner/features/settings/models/app_settings.dart';
+import 'package:student_planner/features/tasks/presentation/task_form_sheet.dart';
+import 'package:student_planner/features/tasks/services/task_service.dart';
 
-class DashboardScreen extends StatelessWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
+
+  @override
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  String _searchQuery = '';
 
   @override
   Widget build(BuildContext context) {
@@ -18,49 +35,195 @@ class DashboardScreen extends StatelessWidget {
     final colorScheme = Theme.of(context).colorScheme;
     final neu = NeumorphicTheme.of(context);
 
+    final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final schedules = ref.watch(schedulesProvider).value ?? const [];
+    final tasks = ref.watch(tasksProvider).value ?? const [];
+    final budgetState = ref.watch(budgetProvider).value;
+
+    final now = DateTime.now();
+    final today = AppFormatters.dateOnly(now);
+    final todaySchedules = ScheduleLogic.occurrencesForDate(schedules, today);
+    final openTasks = TaskLogic.filterAndSort(
+      tasks.where((t) => !t.isCompleted).toList(),
+      sortOrder: TaskSortOrder.dueDate,
+      now: now,
+    );
+    final overdueTasks = TaskLogic.overdueTasks(tasks, now);
+    final monthSummary = budgetState?.summaryForMonth(today);
+
+    final query = _searchQuery.trim().toLowerCase();
+
     final connectedFolders = NeumorphicConnectedFolders(
       topTabLabel: "Today's Schedule",
       topTabIcon: Icons.view_week_outlined,
-      topChild: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('No classes scheduled yet', style: textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Your upcoming classes and study blocks will appear here once added.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+      topChild: todaySchedules.isEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('No classes scheduled yet', style: textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Your upcoming classes and study blocks will appear here once added.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                NeumorphicPillButton(
+                  label: 'Open Schedule',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: () => context.go(AppRoutes.schedule),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var i = 0; i < todaySchedules.take(3).length; i++) ...[
+                  if (i > 0) const Divider(height: 12),
+                  InkWell(
+                    onTap: () => showScheduleDetailSheet(
+                      context,
+                      ref,
+                      todaySchedules[i],
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  todaySchedules[i].entry.title,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                Text(
+                                  AppFormatters.formatTimeRange(
+                                    todaySchedules[i].entry.startMinutes,
+                                    todaySchedules[i].entry.endMinutes,
+                                    use24Hour: settings.use24HourTime,
+                                  ),
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            todaySchedules[i].entry.category.label,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: neu.accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                NeumorphicPillButton(
+                  label: 'Open Schedule',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: () => context.go(AppRoutes.schedule),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          NeumorphicPillButton(
-            label: 'Open Schedule',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: () => context.go(AppRoutes.schedule),
-          ),
-        ],
-      ),
       bottomTabLabel: 'Upcoming Tasks',
       bottomTabIcon: Icons.check_circle_outline,
-      bottomChild: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text('No tasks recorded yet', style: textTheme.titleMedium),
-          const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Assignments, exams, and personal reminders will be tracked here.',
-            style: textTheme.bodyMedium?.copyWith(
-              color: colorScheme.onSurfaceVariant,
+      bottomChild: openTasks.isEmpty
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('No tasks recorded yet', style: textTheme.titleMedium),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Assignments, exams, and personal reminders will be tracked here.',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.md),
+                NeumorphicPillButton(
+                  label: 'Open Tasks',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: () => context.go(AppRoutes.tasks),
+                ),
+              ],
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (overdueTasks.isNotEmpty) ...[
+                  Text(
+                    '${overdueTasks.length} overdue ${overdueTasks.length == 1 ? 'task' : 'tasks'}',
+                    style: textTheme.labelMedium?.copyWith(
+                      color: colorScheme.error,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                ],
+                for (var i = 0; i < openTasks.take(3).length; i++) ...[
+                  if (i > 0) const Divider(height: 12),
+                  InkWell(
+                    onTap: () =>
+                        showTaskDetailSheet(context, ref, openTasks[i]),
+                    borderRadius: BorderRadius.circular(12),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  openTasks[i].title,
+                                  style: textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (openTasks[i].dueDate != null)
+                                  Text(
+                                    'Due ${AppFormatters.formatDate(openTasks[i].dueDate!, settings)}',
+                                    style: textTheme.bodySmall?.copyWith(
+                                      color: openTasks[i].isOverdueAt(now)
+                                          ? colorScheme.error
+                                          : colorScheme.onSurfaceVariant,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          Text(
+                            openTasks[i].priority.label,
+                            style: textTheme.labelSmall?.copyWith(
+                              color: neu.accentColor,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: AppSpacing.sm),
+                NeumorphicPillButton(
+                  label: 'Open Tasks',
+                  icon: Icons.arrow_forward_rounded,
+                  onPressed: () => context.go(AppRoutes.tasks),
+                ),
+              ],
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          NeumorphicPillButton(
-            label: 'Open Tasks',
-            icon: Icons.arrow_forward_rounded,
-            onPressed: () => context.go(AppRoutes.tasks),
-          ),
-        ],
-      ),
     );
 
     final budgetOverview = NeumorphicSculptedPanel(
@@ -109,14 +272,28 @@ class DashboardScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.xxs),
-                      Text('—', style: textTheme.headlineSmall),
+                      Text(
+                        monthSummary != null && monthSummary.hasBudgetData
+                            ? AppFormatters.formatCurrency(
+                                monthSummary.remainingBalanceCents,
+                                settings,
+                              )
+                            : '—',
+                        style: textTheme.headlineSmall?.copyWith(
+                          color: (monthSummary?.remainingBalanceCents ?? 0) < 0
+                              ? colorScheme.error
+                              : colorScheme.onSurface,
+                        ),
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(width: AppSpacing.sm),
                 Flexible(
                   child: Text(
-                    'Not configured',
+                    monthSummary != null && monthSummary.hasBudgetData
+                        ? 'Spent ${AppFormatters.formatCurrency(monthSummary.totalExpensesCents, settings)}'
+                        : 'Not configured',
                     textAlign: TextAlign.end,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -130,7 +307,9 @@ class DashboardScreen extends StatelessWidget {
           ),
           const SizedBox(height: AppSpacing.sm),
           Text(
-            'Add allowances and expenses in Budget to see your summary here.',
+            monthSummary != null && monthSummary.hasBudgetData
+                ? 'Total Income: ${AppFormatters.formatCurrency(monthSummary.totalIncomeCents, settings)}'
+                : 'Add allowances and expenses in Budget to see your summary here.',
             style: textTheme.bodySmall?.copyWith(
               color: colorScheme.onSurfaceVariant,
             ),
@@ -142,6 +321,9 @@ class DashboardScreen extends StatelessWidget {
     final bottomClearance = AppBreakpoints.isCompact(width)
         ? 118.0
         : AppSpacing.xl;
+
+    // Recent transactions for Activity compartment
+    final recentTx = budgetState?.transactions.take(3).toList() ?? const [];
 
     return SafeArea(
       top: false,
@@ -160,7 +342,7 @@ class DashboardScreen extends StatelessWidget {
               bottomClearance,
             ),
             children: [
-              // Recessed search compartment
+              // Functional global search compartment
               NeumorphicRecessedBox(
                 borderRadius: 28,
                 padding: const EdgeInsets.symmetric(
@@ -175,9 +357,10 @@ class DashboardScreen extends StatelessWidget {
                       color: colorScheme.onSurfaceVariant,
                     ),
                     const SizedBox(width: AppSpacing.sm),
-                    const Expanded(
+                    Expanded(
                       child: TextField(
-                        decoration: InputDecoration(
+                        onChanged: (v) => setState(() => _searchQuery = v),
+                        decoration: const InputDecoration(
                           hintText: 'Search schedule, tasks, or budget',
                           isDense: true,
                           contentPadding: EdgeInsets.symmetric(vertical: 12),
@@ -187,37 +370,53 @@ class DashboardScreen extends StatelessWidget {
                   ],
                 ),
               ),
+              if (query.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                _SearchResultsPanel(
+                  query: query,
+                  schedules: schedules,
+                  tasks: tasks,
+                  transactions: budgetState?.transactions ?? const [],
+                  settings: settings,
+                ),
+              ],
               const SizedBox(height: AppSpacing.lg),
 
-              // Circular raised quick actions
+              // Circular raised quick actions (create records directly!)
               Row(
                 children: [
                   Expanded(
                     child: _QuickActionItem(
-                      icon: Icons.view_week_outlined,
-                      label: 'Schedule',
-                      onPressed: () => context.go(AppRoutes.schedule),
+                      icon: Icons.add_box_outlined,
+                      label: '+ Class',
+                      onPressed: () => showScheduleFormSheet(context),
                     ),
                   ),
                   Expanded(
                     child: _QuickActionItem(
-                      icon: Icons.check_circle_outline,
-                      label: 'Tasks',
-                      onPressed: () => context.go(AppRoutes.tasks),
+                      icon: Icons.add_task_rounded,
+                      label: '+ Task',
+                      onPressed: () => showTaskFormSheet(context),
                     ),
                   ),
                   Expanded(
                     child: _QuickActionItem(
-                      icon: Icons.calendar_month_outlined,
-                      label: 'Calendar',
-                      onPressed: () => context.go(AppRoutes.calendar),
+                      icon: Icons.receipt_long_outlined,
+                      label: '+ Expense',
+                      onPressed: () => showTransactionFormSheet(
+                        context,
+                        initialType: BudgetTransactionType.expense,
+                      ),
                     ),
                   ),
                   Expanded(
                     child: _QuickActionItem(
-                      icon: Icons.account_balance_wallet_outlined,
-                      label: 'Budget',
-                      onPressed: () => context.go(AppRoutes.budget),
+                      icon: Icons.savings_outlined,
+                      label: '+ Income',
+                      onPressed: () => showTransactionFormSheet(
+                        context,
+                        initialType: BudgetTransactionType.income,
+                      ),
                     ),
                   ),
                 ],
@@ -228,7 +427,7 @@ class DashboardScreen extends StatelessWidget {
               connectedFolders,
               const SizedBox(height: AppSpacing.lg),
 
-              // Sculpted geometric Budget Overview
+              // Coordinated corner-pocket Budget Overview
               budgetOverview,
               const SizedBox(height: AppSpacing.lg),
 
@@ -241,31 +440,154 @@ class DashboardScreen extends StatelessWidget {
                 borderRadius: 22,
                 padding: const EdgeInsets.symmetric(
                   horizontal: 20,
-                  vertical: 20,
+                  vertical: 18,
                 ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.history_rounded,
-                      size: 20,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        'No activity yet. Recent schedule updates, completed tasks, and transactions will appear here.',
-                        style: textTheme.bodyMedium?.copyWith(
-                          color: colorScheme.onSurfaceVariant,
-                        ),
+                child: recentTx.isEmpty
+                    ? Row(
+                        children: [
+                          Icon(
+                            Icons.history_rounded,
+                            size: 20,
+                            color: colorScheme.onSurfaceVariant,
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          Expanded(
+                            child: Text(
+                              'No activity yet. Recent schedule updates, completed tasks, and transactions will appear here.',
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: colorScheme.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          for (var i = 0; i < recentTx.length; i++) ...[
+                            if (i > 0) const Divider(height: 12),
+                            InkWell(
+                              onTap: () => showTransactionDetailSheet(
+                                context,
+                                ref,
+                                recentTx[i],
+                              ),
+                              child: Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      recentTx[i].title,
+                                      style: textTheme.bodyMedium?.copyWith(
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                    ),
+                                  ),
+                                  Text(
+                                    '${recentTx[i].type == BudgetTransactionType.income ? '+' : '-'}'
+                                    '${AppFormatters.formatCurrency(recentTx[i].amountCents, settings)}',
+                                    style: textTheme.labelLarge?.copyWith(
+                                      color: neu.accentColor,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ],
                       ),
-                    ),
-                  ],
-                ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+}
+
+class _SearchResultsPanel extends ConsumerWidget {
+  const _SearchResultsPanel({
+    required this.query,
+    required this.schedules,
+    required this.tasks,
+    required this.transactions,
+    required this.settings,
+  });
+
+  final String query;
+  final List schedules;
+  final List tasks;
+  final List<BudgetTransaction> transactions;
+  final AppSettings settings;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final matchingSchedules = schedules
+        .where((s) => (s.title as String).toLowerCase().contains(query))
+        .take(3)
+        .toList();
+    final matchingTasks = tasks
+        .where((t) => (t.title as String).toLowerCase().contains(query))
+        .take(3)
+        .toList();
+    final matchingTx = transactions
+        .where((tx) => tx.title.toLowerCase().contains(query))
+        .take(3)
+        .toList();
+
+    final hasMatches =
+        matchingSchedules.isNotEmpty ||
+        matchingTasks.isNotEmpty ||
+        matchingTx.isNotEmpty;
+
+    return NeumorphicRecessedBox(
+      borderRadius: 20,
+      padding: const EdgeInsets.all(14),
+      child: !hasMatches
+          ? const Text('No matching records found.')
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final s in matchingSchedules)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.view_week_outlined, size: 18),
+                    title: Text(s.title as String),
+                    subtitle: Text('Schedule • ${s.category.label}'),
+                    onTap: () => showScheduleDetailSheet(
+                      context,
+                      ref,
+                      ScheduleOccurrence(entry: s, occurrenceDate: s.date),
+                    ),
+                  ),
+                for (final t in matchingTasks)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(Icons.check_circle_outline, size: 18),
+                    title: Text(t.title as String),
+                    subtitle: Text('Task • ${t.status.label}'),
+                    onTap: () => showTaskDetailSheet(context, ref, t),
+                  ),
+                for (final tx in matchingTx)
+                  ListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    leading: const Icon(
+                      Icons.account_balance_wallet_outlined,
+                      size: 18,
+                    ),
+                    title: Text(tx.title),
+                    subtitle: Text(
+                      '${tx.type.label} • ${AppFormatters.formatCurrency(tx.amountCents, settings)}',
+                    ),
+                    onTap: () => showTransactionDetailSheet(context, ref, tx),
+                  ),
+              ],
+            ),
     );
   }
 }
@@ -286,24 +608,28 @@ class _QuickActionItem extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        NeumorphicCircleButton(
-          icon: icon,
-          tooltip: label,
-          size: 56,
-          iconSize: 24,
-          onPressed: onPressed,
-        ),
-        const SizedBox(height: AppSpacing.xs),
-        Text(
-          label,
-          style: textTheme.labelMedium?.copyWith(
-            color: colorScheme.onSurfaceVariant,
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onPressed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          NeumorphicCircleButton(
+            icon: icon,
+            tooltip: label,
+            size: 56,
+            iconSize: 24,
+            onPressed: onPressed,
           ),
-        ),
-      ],
+          const SizedBox(height: AppSpacing.xs),
+          Text(
+            label,
+            style: textTheme.labelMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
