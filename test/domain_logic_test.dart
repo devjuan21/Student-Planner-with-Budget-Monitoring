@@ -190,94 +190,91 @@ void main() {
       expect(weekReport.remainingBalanceCents, 13500);
     });
 
-    test(
-      'weekly allowance tracks current week, resets on week start, and does not double-count in reports',
-      () {
-        final configs = <String, MonthlyBudgetConfig>{
-          '2026-12': MonthlyBudgetConfig(
-            yearMonth: '2026-12',
-            allowanceCents: 20000, // $200 / week
-            allowanceFrequency: AllowanceFrequency.weekly,
-            allowanceStartDate: DateTime(2026, 12, 21), // Mon Dec 21
-            allowanceNotes: 'Weekly dorm allowance',
-            updatedAt: DateTime(2026, 12, 21),
-          ),
-        };
-        final txs = <BudgetTransaction>[
-          // Week 1 (Mon Dec 21 - Sun Dec 27)
-          BudgetTransaction(
-            id: 'w1-e1',
-            title: 'Groceries',
-            amountCents: 6500,
-            type: BudgetTransactionType.expense,
-            category: 'Food & Dining',
-            occurredAt: DateTime(2026, 12, 23),
-            createdAt: DateTime(2026, 12, 23),
-          ),
-          // Week 2 (Mon Dec 28 - Sun Jan 3)
-          BudgetTransaction(
-            id: 'w2-e1',
-            title: 'Transit Pass',
-            amountCents: 2500,
-            type: BudgetTransactionType.expense,
-            category: 'Transport',
-            occurredAt: DateTime(2026, 12, 29),
-            createdAt: DateTime(2026, 12, 29),
-          ),
-        ];
+    test('weekly allowance tracks current week, resets on week start, and does not double-count in reports', () {
+      final configs = <String, MonthlyBudgetConfig>{
+        '2026-12': MonthlyBudgetConfig(
+          yearMonth: '2026-12',
+          allowanceCents: 20000, // $200 / week
+          allowanceFrequency: AllowanceFrequency.weekly,
+          allowanceStartDate: DateTime(2026, 12, 21), // Mon Dec 21
+          allowanceNotes: 'Weekly dorm allowance',
+          updatedAt: DateTime(2026, 12, 21),
+        ),
+      };
+      final txs = <BudgetTransaction>[
+        // Week 1 (Mon Dec 21 - Sun Dec 27)
+        BudgetTransaction(
+          id: 'w1-e1',
+          title: 'Groceries',
+          amountCents: 6500,
+          type: BudgetTransactionType.expense,
+          category: 'Food & Dining',
+          occurredAt: DateTime(2026, 12, 23),
+          createdAt: DateTime(2026, 12, 23),
+        ),
+        // Week 2 (Mon Dec 28 - Sun Jan 3)
+        BudgetTransaction(
+          id: 'w2-e1',
+          title: 'Transit Pass',
+          amountCents: 2500,
+          type: BudgetTransactionType.expense,
+          category: 'Transport',
+          occurredAt: DateTime(2026, 12, 29),
+          createdAt: DateTime(2026, 12, 29),
+        ),
+      ];
 
-        // Monday week start: Dec 26 falls in Dec 21..Dec 27
-        final week1Mon = BudgetLogic.calculateActivePeriodSummary(
-          referenceDate: DateTime(2026, 12, 26),
-          monthlyConfigs: configs,
-          transactions: txs,
-          weekStartDay: DateTime.monday,
-        );
-        expect(week1Mon.allowanceFrequency, AllowanceFrequency.weekly);
-        expect(week1Mon.periodStart, DateTime(2026, 12, 21));
-        expect(week1Mon.periodEnd, DateTime(2026, 12, 27));
-        expect(week1Mon.allowanceCents, 20000);
-        expect(week1Mon.totalExpensesCents, 6500);
-        expect(week1Mon.remainingBalanceCents, 13500);
+      // Monday week start: Dec 26 falls in Dec 21..Dec 27
+      final week1Mon = BudgetLogic.calculateActivePeriodSummary(
+        referenceDate: DateTime(2026, 12, 26),
+        monthlyConfigs: configs,
+        transactions: txs,
+        weekStartDay: DateTime.monday,
+      );
+      expect(week1Mon.allowanceFrequency, AllowanceFrequency.weekly);
+      expect(week1Mon.periodStart, DateTime(2026, 12, 21));
+      expect(week1Mon.periodEnd, DateTime(2026, 12, 27));
+      expect(week1Mon.allowanceCents, 20000);
+      expect(week1Mon.totalExpensesCents, 6500);
+      expect(week1Mon.remainingBalanceCents, 13500);
 
-        // Next week rollover: Dec 29 falls in Dec 28..Jan 3 with fresh allowance
-        final week2Mon = BudgetLogic.calculateActivePeriodSummary(
-          referenceDate: DateTime(2026, 12, 29),
-          monthlyConfigs: configs,
-          transactions: txs,
-          weekStartDay: DateTime.monday,
-        );
-        expect(week2Mon.periodStart, DateTime(2026, 12, 28));
-        expect(week2Mon.periodEnd, DateTime(2027, 1, 3));
-        expect(week2Mon.allowanceCents, 20000);
-        expect(week2Mon.totalExpensesCents, 2500);
-        expect(week2Mon.remainingBalanceCents, 17500);
+      // Next week rollover: Dec 29 falls in Dec 28..Jan 3 with fresh allowance
+      final week2Mon = BudgetLogic.calculateActivePeriodSummary(
+        referenceDate: DateTime(2026, 12, 29),
+        monthlyConfigs: configs,
+        transactions: txs,
+        weekStartDay: DateTime.monday,
+      );
+      expect(week2Mon.periodStart, DateTime(2026, 12, 28));
+      expect(week2Mon.periodEnd, DateTime(2027, 1, 3));
+      expect(week2Mon.allowanceCents, 20000);
+      expect(week2Mon.totalExpensesCents, 2500);
+      expect(week2Mon.remainingBalanceCents, 17500);
 
-        // Sunday week start: Sun Dec 27 starts a fresh week (Dec 27..Jan 2)
-        final sundayStart = BudgetLogic.calculateActivePeriodSummary(
-          referenceDate: DateTime(2026, 12, 27),
-          monthlyConfigs: configs,
-          transactions: txs,
-          weekStartDay: DateTime.sunday,
-        );
-        expect(sundayStart.periodStart, DateTime(2026, 12, 27));
-        expect(sundayStart.periodEnd, DateTime(2027, 1, 2));
-        expect(sundayStart.totalExpensesCents, 2500);
-        expect(sundayStart.remainingBalanceCents, 17500);
+      // Sunday week start: Sun Dec 27 starts a fresh week (Dec 27..Jan 2)
+      final sundayStart = BudgetLogic.calculateActivePeriodSummary(
+        referenceDate: DateTime(2026, 12, 27),
+        monthlyConfigs: configs,
+        transactions: txs,
+        weekStartDay: DateTime.sunday,
+      );
+      expect(sundayStart.periodStart, DateTime(2026, 12, 27));
+      expect(sundayStart.periodEnd, DateTime(2027, 1, 2));
+      expect(sundayStart.totalExpensesCents, 2500);
+      expect(sundayStart.remainingBalanceCents, 17500);
 
-        // 7-day report range counts the weekly allowance once (no double-count)
-        final weekReport = BudgetLogic.calculateRangeSummary(
-          start: DateTime(2026, 12, 21),
-          end: DateTime(2026, 12, 27),
-          monthlyConfigs: configs,
-          transactions: txs,
-          weekStartDay: DateTime.monday,
-        );
-        expect(weekReport.allowanceCents, 20000);
-        expect(weekReport.totalExpensesCents, 6500);
-        expect(weekReport.remainingBalanceCents, 13500);
-      },
-    );
+      // 7-day report range counts the weekly allowance once (no double-count)
+      final weekReport = BudgetLogic.calculateRangeSummary(
+        start: DateTime(2026, 12, 21),
+        end: DateTime(2026, 12, 27),
+        monthlyConfigs: configs,
+        transactions: txs,
+        weekStartDay: DateTime.monday,
+      );
+      expect(weekReport.allowanceCents, 20000);
+      expect(weekReport.totalExpensesCents, 6500);
+      expect(weekReport.remainingBalanceCents, 13500);
+    });
 
     test('currency parser validates decimal inputs accurately', () {
       expect(AppFormatters.parseCurrencyToCents('125.50'), 12550);

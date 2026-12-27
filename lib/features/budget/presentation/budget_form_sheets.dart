@@ -265,8 +265,9 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
       );
       await ref.read(budgetProvider.notifier).saveMonthlyConfig(config);
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(content: Text('${_frequency.label} allowance saved.')),
         );
       }
@@ -446,34 +447,16 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
   }
 
   Future<void> _addCustomCategory() async {
-    final ctrl = TextEditingController();
     final created = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Custom Category'),
-        content: NeumorphicFieldBox(
-          child: TextField(
-            controller: ctrl,
-            autofocus: true,
-            decoration: const InputDecoration(hintText: 'Category name'),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(ctrl.text.trim()),
-            child: const Text('Add'),
-          ),
-        ],
-      ),
+      useRootNavigator: true,
+      builder: (_) => const _CustomCategoryDialog(),
     );
-    ctrl.dispose();
-    if (created != null && created.isNotEmpty) {
+    if (created != null && created.isNotEmpty && mounted) {
       await ref.read(budgetProvider.notifier).addCustomCategory(created, _type);
-      setState(() => _category = created);
+      if (mounted) {
+        setState(() => _category = created);
+      }
     }
   }
 
@@ -521,8 +504,9 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
       );
       await ref.read(budgetProvider.notifier).saveTransaction(tx);
       if (mounted) {
+        final messenger = ScaffoldMessenger.of(context);
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(context).showSnackBar(
+        messenger.showSnackBar(
           SnackBar(
             content: Text(
               widget.existing == null
@@ -618,6 +602,9 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
                 Expanded(
                   child: NeumorphicFieldBox(
                     child: DropdownButtonFormField<String>(
+                      key: ValueKey(
+                        '${_type.name}:$_category:${categories.length}',
+                      ),
                       initialValue: _category,
                       isExpanded: true,
                       decoration: const InputDecoration(labelText: 'Category'),
@@ -674,6 +661,51 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Stateful dialog that owns and safely disposes its [TextEditingController]
+/// only after the dialog route's exit animation completes.
+class _CustomCategoryDialog extends StatefulWidget {
+  const _CustomCategoryDialog();
+
+  @override
+  State<_CustomCategoryDialog> createState() => _CustomCategoryDialogState();
+}
+
+class _CustomCategoryDialogState extends State<_CustomCategoryDialog> {
+  final _ctrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('New Custom Category'),
+      content: NeumorphicFieldBox(
+        child: TextField(
+          controller: _ctrl,
+          autofocus: true,
+          textInputAction: TextInputAction.done,
+          onSubmitted: (value) => Navigator.of(context).pop(value.trim()),
+          decoration: const InputDecoration(hintText: 'Category name'),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(context).pop(_ctrl.text.trim()),
+          child: const Text('Add'),
+        ),
+      ],
     );
   }
 }
