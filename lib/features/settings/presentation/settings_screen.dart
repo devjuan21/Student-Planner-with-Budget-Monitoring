@@ -313,16 +313,36 @@ class SettingsScreen extends ConsumerWidget {
             children: [
               Row(
                 children: [
-                  Icon(
-                    Icons.info_outline_rounded,
-                    size: 20,
-                    color: neu.accentColor,
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(14),
+                    child: Image.asset(
+                      'assets/icon/kheyori_logo.png',
+                      width: 48,
+                      height: 48,
+                      fit: BoxFit.cover,
+                    ),
                   ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text('App Info', style: textTheme.titleMedium),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('App Info', style: textTheme.titleMedium),
+                        Text(
+                          'Kheyori • Student Planner & Budget Tracker',
+                          style: textTheme.labelSmall?.copyWith(
+                            color: neu.accentColor,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.sm),
+              const SizedBox(height: AppSpacing.md),
               const _AppInfoRow(
                 icon: Icons.apps_rounded,
                 label: 'App Name',
