@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_date_picker.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
@@ -214,11 +215,14 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
   }
 
   Future<void> _pickStartDate() async {
-    final picked = await showDatePicker(
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final picked = await showNeumorphicDatePicker(
       context: context,
       initialDate: _startDate,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      weekStartDay: settings.weekStartDay,
+      title: 'Start Date',
     );
     if (picked != null) {
       setState(() => _startDate = AppFormatters.dateOnly(picked));
@@ -474,11 +478,14 @@ class _TransactionFormSheetState extends ConsumerState<_TransactionFormSheet> {
   }
 
   Future<void> _pickDate() async {
-    final picked = await showDatePicker(
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final picked = await showNeumorphicDatePicker(
       context: context,
       initialDate: _occurredAt,
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      weekStartDay: settings.weekStartDay,
+      title: 'Transaction Date',
     );
     if (picked != null) {
       setState(() => _occurredAt = AppFormatters.dateOnly(picked));

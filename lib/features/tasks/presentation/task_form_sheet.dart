@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_date_picker.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
@@ -212,11 +213,14 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
   }
 
   Future<void> _pickDueDate() async {
-    final picked = await showDatePicker(
+    final settings = ref.read(settingsProvider).value ?? const AppSettings();
+    final picked = await showNeumorphicDatePicker(
       context: context,
       initialDate: _dueDate ?? DateTime.now(),
       firstDate: DateTime(2020),
       lastDate: DateTime(2035),
+      weekStartDay: settings.weekStartDay,
+      title: 'Due Date',
     );
     if (picked != null) {
       setState(() => _dueDate = AppFormatters.dateOnly(picked));
