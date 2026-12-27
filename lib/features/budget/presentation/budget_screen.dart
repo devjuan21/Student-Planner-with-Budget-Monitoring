@@ -25,6 +25,7 @@ class BudgetScreen extends ConsumerStatefulWidget {
 }
 
 class _BudgetScreenState extends ConsumerState<BudgetScreen> {
+  static const int _pageSize = 25;
   static const List<String> _monthNames = <String>[
     'January',
     'February',
@@ -44,6 +45,7 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   late DateTime _referenceDate;
   int _typeFilterIndex = 0; // 0 = All, 1 = Expenses, 2 = Income
   String _searchQuery = '';
+  int _visibleTransactionCount = _pageSize;
 
   @override
   void initState() {
@@ -51,10 +53,17 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
     final now = AppFormatters.dateOnly(DateTime.now());
     _referenceDate = now;
     _selectedMonth = DateTime(now.year, now.month, 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref.read(budgetProvider.notifier).hydrateFullHistoryIfNeeded();
+      }
+    });
   }
 
   void _stepMonth(int delta) {
+    ref.read(budgetProvider.notifier).hydrateFullHistoryIfNeeded();
     setState(() {
+      _visibleTransactionCount = _pageSize;
       _selectedMonth = DateTime(
         _selectedMonth.year,
         _selectedMonth.month + delta,
@@ -70,7 +79,9 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   }
 
   void _stepWeek(int deltaWeeks) {
+    ref.read(budgetProvider.notifier).hydrateFullHistoryIfNeeded();
     setState(() {
+      _visibleTransactionCount = _pageSize;
       _referenceDate = _referenceDate.add(Duration(days: 7 * deltaWeeks));
       _selectedMonth = DateTime(_referenceDate.year, _referenceDate.month, 1);
     });
@@ -417,14 +428,19 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                 // Search & type filter for transaction history
                 NeumorphicSearchField(
                   hintText: 'Search transactions or categories...',
-                  onChanged: (v) => setState(() => _searchQuery = v),
+                  onChanged: (v) => setState(() {
+                    _searchQuery = v;
+                    _visibleTransactionCount = _pageSize;
+                  }),
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 NeumorphicSegmentedTrack(
                   labels: const <String>['All', 'Expenses', 'Income'],
                   selectedIndex: _typeFilterIndex,
-                  onSelected: (index) =>
-                      setState(() => _typeFilterIndex = index),
+                  onSelected: (index) => setState(() {
+                    _typeFilterIndex = index;
+                    _visibleTransactionCount = _pageSize;
+                  }),
                 ),
                 const SizedBox(height: AppSpacing.md),
 
@@ -449,7 +465,11 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                           children: [
                             for (
                               var i = 0;
-                              i < monthTransactions.length;
+                              i <
+                                  monthTransactions.length.clamp(
+                                    0,
+                                    _visibleTransactionCount,
+                                  );
                               i++
                             ) ...[
                               if (i > 0) const Divider(height: 12),
@@ -483,6 +503,18 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                   context,
                                   ref,
                                   monthTransactions[i],
+                                ),
+                              ),
+                            ],
+                            if (monthTransactions.length >
+                                _visibleTransactionCount) ...[
+                              const SizedBox(height: AppSpacing.md),
+                              NeumorphicPillButton(
+                                label:
+                                    'Show More (${monthTransactions.length - _visibleTransactionCount} remaining)',
+                                icon: Icons.expand_more_rounded,
+                                onPressed: () => setState(
+                                  () => _visibleTransactionCount += _pageSize,
                                 ),
                               ),
                             ],

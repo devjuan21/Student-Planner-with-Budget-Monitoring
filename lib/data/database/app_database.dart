@@ -1,54 +1,165 @@
 import 'dart:convert';
 
-import 'package:path/path.dart' as p;
 import 'package:sqflite/sqflite.dart';
 
 /// Local SQLite database manager for Student Planner & Budget Tracker.
 ///
-/// The initial database is completely empty (no demo schedules, sample
-/// transactions, or fabricated records).
+/// - Preserves a single reusable connection for the default production DB so
+///   SQLite is never opened or migrated more than once per app session.
+/// - Enables WAL mode on file-backed storage for non-blocking concurrent reads.
+/// - Runs schema migrations strictly when SQLite's `user_version` is behind
+///   [currentVersion].
+/// - The initial database is completely empty (no demo schedules, sample
+///   transactions, or fabricated records).
 class AppDatabase {
-  AppDatabase._(this._db);
+  AppDatabase._(this._db, {this.isDefaultInstance = false});
 
   static const String databaseFileName = 'student_planner.db';
-  static const int currentVersion = 2;
+  static const int currentVersion = 3;
+
+  static AppDatabase? _defaultInstance;
+  static Future<AppDatabase>? _defaultOpeningFuture;
 
   final Database _db;
-  Database get raw => _db;
+  final bool isDefaultInstance;
 
-  /// Opens (or creates) the production SQLite database.
-  static Future<AppDatabase> open({String? customPath}) async {
-    final dbPath =
-        customPath ?? p.join(await getDatabasesPath(), databaseFileName);
+  Database get raw => _db;
+  bool get isOpen => _db.isOpen;
+
+  /// Opens (or reuses) the production SQLite database.
+  ///
+  /// When [customPath] is omitted, reuses the singleton connection or shares
+  /// the in-flight open Future so duplicate connections cannot occur, and passes
+  /// [databaseFileName] directly to `openDatabase` to avoid an extra
+  /// `getDatabasesPath()` platform-channel round-trip.
+  static Future<AppDatabase> open({String? customPath}) {
+    if (customPath != null) {
+      return _openInternal(path: customPath, isDefault: false);
+    }
+
+    final existing = _defaultInstance;
+    if (existing != null && existing._db.isOpen) {
+      return Future<AppDatabase>.value(existing);
+    }
+
+    final inFlight = _defaultOpeningFuture;
+    if (inFlight != null) {
+      return inFlight;
+    }
+
+    final future = _openInternal(path: databaseFileName, isDefault: true);
+    _defaultOpeningFuture = future;
+    return future.whenComplete(() {
+      if (identical(_defaultOpeningFuture, future)) {
+        _defaultOpeningFuture = null;
+      }
+    });
+  }
+
+  static Future<AppDatabase> _openInternal({
+    required String path,
+    required bool isDefault,
+  }) async {
+    final isInMemory = path == inMemoryDatabasePath;
     final db = await openDatabase(
-      dbPath,
+      path,
       version: currentVersion,
-      onConfigure: (db) async {
-        await db.execute('PRAGMA foreign_keys = ON');
-      },
+      onConfigure: (db) => _configureDatabase(db, enableWal: !isInMemory),
       onCreate: _onCreate,
       onUpgrade: _onUpgrade,
     );
-    return AppDatabase._(db);
+    final wrapped = AppDatabase._(db, isDefaultInstance: isDefault);
+    if (isDefault) {
+      _defaultInstance = wrapped;
+    }
+    return wrapped;
   }
 
-  /// Wraps an already-opened [Database] (e.g., in-memory FFI database in tests).
+  /// Wraps a database opened through [factory] (e.g., `sqflite_common_ffi` in
+  /// unit and migration tests).
   static Future<AppDatabase> openWithFactory(
     DatabaseFactory factory, {
     String path = inMemoryDatabasePath,
   }) async {
+    final isInMemory = path == inMemoryDatabasePath;
     final db = await factory.openDatabase(
       path,
       options: OpenDatabaseOptions(
         version: currentVersion,
-        onConfigure: (db) async {
-          await db.execute('PRAGMA foreign_keys = ON');
-        },
+        onConfigure: (db) => _configureDatabase(db, enableWal: !isInMemory),
         onCreate: _onCreate,
         onUpgrade: _onUpgrade,
       ),
     );
     return AppDatabase._(db);
+  }
+
+  static Future<void> _configureDatabase(
+    Database db, {
+    required bool enableWal,
+  }) async {
+    await db.execute('PRAGMA foreign_keys = ON');
+    if (enableWal) {
+      try {
+        await db.rawQuery('PRAGMA journal_mode = WAL');
+      } catch (_) {
+        // Fallback gracefully if the underlying VFS does not support WAL.
+      }
+    }
+  }
+
+  /// Executes all 5 essential initial-viewport startup queries in a single
+  /// native SQLite [Batch] IPC round-trip so startup never pays 5 separate
+  /// platform-channel hops while the splash animation is running.
+  Future<List<List<Map<String, Object?>>>> queryEssentialStartupBatch({
+    required String todayIso,
+    required String windowStartIso,
+    required String windowEndIso,
+    required List<String> relevantMonths,
+  }) async {
+    final uniqueMonths = relevantMonths.toSet().toList(growable: false);
+    final monthPlaceholders = List<String>.filled(
+      uniqueMonths.length,
+      '?',
+    ).join(', ');
+
+    final batch = _db.batch();
+    // 0: app_settings (PRIMARY KEY lookup)
+    batch.query('app_settings', where: 'id = ?', whereArgs: [1], limit: 1);
+    // 1: active & today schedules (idx_schedules_recurrence_date)
+    batch.query(
+      'schedules',
+      where:
+          "(recurrence != 'none' AND (recurrence_until_iso IS NULL OR recurrence_until_iso >= ?)) "
+          'OR date_iso >= ?',
+      whereArgs: <Object?>[todayIso, todayIso],
+      orderBy: 'date_iso ASC, start_minutes ASC',
+    );
+    // 2: open tasks (idx_tasks_status_due)
+    batch.query(
+      'tasks',
+      where: "status != 'completed'",
+      orderBy: 'due_date_iso IS NULL, due_date_iso ASC, created_at_iso DESC',
+    );
+    // 3: active period monthly budget configs (PRIMARY KEY IN)
+    batch.query(
+      'monthly_budgets',
+      where: 'year_month IN ($monthPlaceholders)',
+      whereArgs: uniqueMonths,
+      orderBy: 'year_month DESC',
+    );
+    // 4: active window budget transactions (idx_transactions_occurred_created)
+    batch.query(
+      'budget_transactions',
+      where: 'occurred_at_iso >= ? AND occurred_at_iso <= ?',
+      whereArgs: <Object?>[windowStartIso, windowEndIso],
+      orderBy: 'occurred_at_iso DESC, created_at_iso DESC',
+    );
+
+    final rawResults = await batch.commit(noResult: false);
+    return rawResults
+        .map((entry) => (entry as List<Object?>).cast<Map<String, Object?>>())
+        .toList(growable: false);
   }
 
   static Future<void> _onCreate(Database db, int version) async {
@@ -146,6 +257,8 @@ class AppDatabase {
         default_reminder_minutes INTEGER NOT NULL DEFAULT 15
       )
     ''');
+
+    await _createPerformanceIndexes(db);
   }
 
   static Future<void> _onUpgrade(
@@ -162,6 +275,43 @@ class AppDatabase {
       );
       await db.execute(
         'ALTER TABLE monthly_budgets ADD COLUMN allowance_notes TEXT',
+      );
+    }
+    if (oldVersion < 3) {
+      await _createPerformanceIndexes(db);
+    }
+  }
+
+  /// Creates composite indexes matching startup and dashboard query patterns.
+  ///
+  /// Checks table existence before creating each index so partial legacy test
+  /// schemas (e.g. migration unit tests creating only budget tables) upgrade
+  /// cleanly without errors.
+  static Future<void> _createPerformanceIndexes(Database db) async {
+    final existingTables = (await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table'",
+    )).map((row) => row['name'] as String?).whereType<String>().toSet();
+
+    if (existingTables.contains('schedules')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_schedules_recurrence_date '
+        'ON schedules(recurrence, date_iso, start_minutes)',
+      );
+    }
+    if (existingTables.contains('tasks')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_tasks_status_due '
+        'ON tasks(status, due_date_iso)',
+      );
+    }
+    if (existingTables.contains('budget_transactions')) {
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_transactions_occurred_created '
+        'ON budget_transactions(occurred_at_iso DESC, created_at_iso DESC)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_transactions_type_date '
+        'ON budget_transactions(type, occurred_at_iso)',
       );
     }
   }
@@ -233,5 +383,10 @@ class AppDatabase {
     });
   }
 
-  Future<void> close() => _db.close();
+  Future<void> close() async {
+    if (identical(_defaultInstance, this)) {
+      _defaultInstance = null;
+    }
+    await _db.close();
+  }
 }

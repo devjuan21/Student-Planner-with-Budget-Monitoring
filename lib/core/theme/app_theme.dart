@@ -5,11 +5,15 @@ import 'package:student_planner/core/theme/app_typography.dart';
 
 /// Application-wide Material Design 3 + Pink Neumorphic Soft UI themes.
 abstract final class AppTheme {
-  static ThemeData get lightTheme =>
-      _buildTheme(AppColorScheme.light, NeumorphicTheme.light);
+  static final ThemeData lightTheme = _buildTheme(
+    AppColorScheme.light,
+    NeumorphicTheme.light,
+  );
 
-  static ThemeData get darkTheme =>
-      _buildTheme(AppColorScheme.dark, NeumorphicTheme.dark);
+  static final ThemeData darkTheme = _buildTheme(
+    AppColorScheme.dark,
+    NeumorphicTheme.dark,
+  );
 
   static ThemeData _buildTheme(
     ColorScheme colorScheme,

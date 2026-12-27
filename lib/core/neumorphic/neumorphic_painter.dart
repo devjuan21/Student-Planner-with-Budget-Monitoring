@@ -89,18 +89,15 @@ class NeumorphicPathPainter extends CustomPainter {
     final fillPaint = Paint()..color = fillColor ?? theme.recessedColor;
     canvas.drawPath(path, fillPaint);
 
-    // 2. Inverted mask path to cast soft inner shadows inside the clipped shape
-    final outerBounds = Rect.fromLTWH(
-      -size.width,
-      -size.height,
-      size.width * 3,
-      size.height * 3,
-    );
-    final inversePath = Path.combine(
-      PathOperation.difference,
-      Path()..addRect(outerBounds),
-      path,
-    );
+    // 2. Tight even-odd hollow ring around the clipped shape to cast soft
+    //    inner shadows without expensive SkPathOps Path.combine tessellation
+    //    or oversized 9x offscreen blur buffers.
+    final inflateMargin = sigma * 3.0 + 12.0;
+    final outerBounds = (Offset.zero & size).inflate(inflateMargin);
+    final inversePath = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(outerBounds)
+      ..addPath(path, Offset.zero);
 
     // Dark inner shadow from top-left edge
     final darkInnerPaint = Paint()
@@ -156,15 +153,18 @@ class NeumorphicSurface extends StatelessWidget {
   Widget build(BuildContext context) {
     final neu = NeumorphicTheme.of(context);
 
-    return CustomPaint(
-      painter: NeumorphicPathPainter(
-        pathBuilder: pathBuilder,
-        theme: neu,
-        isRecessed: isRecessed,
-        shadowIntensity: shadowIntensity,
-        fillColor: fillColor,
+    return RepaintBoundary(
+      child: CustomPaint(
+        isComplex: true,
+        painter: NeumorphicPathPainter(
+          pathBuilder: pathBuilder,
+          theme: neu,
+          isRecessed: isRecessed,
+          shadowIntensity: shadowIntensity,
+          fillColor: fillColor,
+        ),
+        child: Padding(padding: padding, child: child),
       ),
-      child: Padding(padding: padding, child: child),
     );
   }
 }

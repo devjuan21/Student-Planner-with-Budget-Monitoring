@@ -24,6 +24,9 @@ class _FakeScheduleRepo implements ScheduleRepository {
       _items.values.toList(growable: false);
 
   @override
+  Future<List<ScheduleEntry>> fetchForStartup(DateTime today) => fetchAll();
+
+  @override
   Future<void> upsert(ScheduleEntry entry) async => _items[entry.id] = entry;
 
   @override
@@ -46,6 +49,10 @@ class _FakeTaskRepo implements TaskRepository {
       _items.values.toList(growable: false);
 
   @override
+  Future<List<TaskItem>> fetchOpenForStartup() async =>
+      _items.values.where((t) => !t.isCompleted).toList(growable: false);
+
+  @override
   Future<void> upsert(TaskItem task) async => _items[task.id] = task;
 
   @override
@@ -60,6 +67,37 @@ class _FakeBudgetRepo implements BudgetRepository {
   @override
   Future<List<BudgetTransaction>> fetchAll() async =>
       _txs.values.toList(growable: false);
+
+  @override
+  Future<List<BudgetTransaction>> fetchTransactionsInRange({
+    required DateTime start,
+    required DateTime end,
+  }) async {
+    return _txs.values
+        .where((tx) {
+          final d = AppFormatters.dateOnly(tx.occurredAt);
+          return !d.isBefore(start) && !d.isAfter(end);
+        })
+        .toList(growable: false);
+  }
+
+  @override
+  Future<List<BudgetTransaction>> fetchRecentTransactions({
+    int limit = 3,
+  }) async => _txs.values.take(limit).toList(growable: false);
+
+  @override
+  Future<List<BudgetTransaction>> fetchTransactionsPage({
+    required int limit,
+    required int offset,
+  }) async => _txs.values.skip(offset).take(limit).toList(growable: false);
+
+  @override
+  Future<List<MonthlyBudgetConfig>> fetchMonthlyConfigsForKeys(
+    List<String> yearMonths,
+  ) async => _configs.values
+      .where((c) => yearMonths.contains(c.yearMonth))
+      .toList(growable: false);
 
   @override
   Future<void> upsertTransaction(BudgetTransaction tx) async =>

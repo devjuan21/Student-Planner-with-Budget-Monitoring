@@ -27,6 +27,18 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
   static const List<String> _periods = <String>['Week', 'Month', 'Term'];
   int _selectedPeriod = 1;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) {
+        ref
+            .read(backgroundStartupHydratorProvider)
+            .schedulePostDashboardHydration();
+      }
+    });
+  }
+
   (DateTime, DateTime) _dateRangeForPeriod(DateTime now) {
     final today = AppFormatters.dateOnly(now);
     return switch (_selectedPeriod) {

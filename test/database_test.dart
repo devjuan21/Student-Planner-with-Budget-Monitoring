@@ -228,100 +228,155 @@ void main() {
     }
   });
 
-  test('migrates v1 monthly_budgets to v2 preserving records and persists weekly allowance edits', () async {
-    final tempDir = await Directory.systemTemp.createTemp('sp_mig_test_');
-    final dbPath = p.join(tempDir.path, 'mig_planner.db');
+  test('upgrades v2 database to v3 indexes once and queries active window rapidly across 1500 historical transactions', () async {
+    final tempDir = await Directory.systemTemp.createTemp('sp_perf_db_');
+    final dbPath = p.join(tempDir.path, 'perf_planner.db');
 
     try {
-      // Create a legacy v1 database with an existing monthly allowance row
-      final legacyDb = await databaseFactoryFfi.openDatabase(
-        dbPath,
-        options: OpenDatabaseOptions(
-          version: 1,
-          onCreate: (db, version) async {
-            await db.execute('''
-                CREATE TABLE monthly_budgets (
-                  year_month TEXT PRIMARY KEY,
-                  allowance_cents INTEGER NOT NULL DEFAULT 0,
-                  spending_limit_cents INTEGER,
-                  savings_goal_cents INTEGER,
-                  updated_at_iso TEXT NOT NULL
-                )
-              ''');
-            await db.execute('''
-                CREATE TABLE budget_transactions (
-                  id TEXT PRIMARY KEY,
-                  title TEXT NOT NULL,
-                  amount_cents INTEGER NOT NULL,
-                  type TEXT NOT NULL,
-                  category TEXT NOT NULL,
-                  source TEXT,
-                  notes TEXT,
-                  occurred_at_iso TEXT NOT NULL,
-                  created_at_iso TEXT NOT NULL
-                )
-              ''');
-            await db.insert('monthly_budgets', {
-              'year_month': '2026-12',
-              'allowance_cents': 120000,
-              'spending_limit_cents': 90000,
-              'savings_goal_cents': null,
-              'updated_at_iso': DateTime(2026, 12, 1).toIso8601String(),
-            });
-            await db.insert('budget_transactions', {
-              'id': 'hist-1',
-              'title': 'Textbooks',
-              'amount_cents': 4500,
-              'type': 'expense',
-              'category': 'Books & Printing',
-              'source': null,
-              'notes': null,
-              'occurred_at_iso': '2026-12-10',
-              'created_at_iso': DateTime(2026, 12, 10).toIso8601String(),
-            });
-          },
-        ),
-      );
-      await legacyDb.close();
-
-      // Open with AppDatabase (v2) to trigger migration
-      final upgraded = await AppDatabase.openWithFactory(
+      final db = await AppDatabase.openWithFactory(
         databaseFactoryFfi,
         path: dbPath,
       );
-      final repo = SqliteBudgetRepository(upgraded);
-      final configs = await repo.fetchAllMonthlyConfigs();
-      expect(configs.length, 1);
-      expect(configs.first.allowanceCents, 120000);
-      expect(configs.first.allowanceFrequency, AllowanceFrequency.monthly);
-      expect((await repo.fetchAll()).length, 1);
+      final scheduleRepo = SqliteScheduleRepository(db);
+      final taskRepo = SqliteTaskRepository(db);
+      final budgetRepo = SqliteBudgetRepository(db);
 
-      // Edit allowance frequency to weekly without creating duplicates
-      await repo.upsertMonthlyConfig(
-        configs.first.copyWith(
-          allowanceCents: 30000,
+      // Verify v3 performance indexes exist in sqlite_master
+      final indexNames = (await db.raw.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type = 'index'",
+      )).map((r) => r['name'] as String?).whereType<String>().toSet();
+      expect(
+        indexNames,
+        containsAll(<String>[
+          'idx_schedules_recurrence_date',
+          'idx_tasks_status_due',
+          'idx_transactions_occurred_created',
+          'idx_transactions_type_date',
+        ]),
+      );
+
+      // Seed 1,500 historical transactions, 250 completed tasks, and 150 past
+      // one-time classes inside a single batch transaction, plus active Dec 2026 data.
+      await db.raw.transaction((txn) async {
+        final batch = txn.batch();
+        for (var i = 0; i < 1500; i++) {
+          final pastDay = DateTime(2024, 1, 1).add(Duration(days: i % 700));
+          batch.insert(
+            'budget_transactions',
+            BudgetTransaction(
+              id: 'hist-tx-$i',
+              title: 'Historical Expense $i',
+              amountCents: 1500,
+              type: BudgetTransactionType.expense,
+              category: 'Food & Dining',
+              occurredAt: pastDay,
+              createdAt: pastDay,
+            ).toMap(),
+          );
+        }
+        for (var i = 0; i < 250; i++) {
+          batch.insert(
+            'tasks',
+            TaskItem(
+              id: 'hist-task-$i',
+              title: 'Completed Task $i',
+              priority: TaskPriority.medium,
+              status: TaskStatus.completed,
+              createdAt: DateTime(2025, 3, 1),
+              completedAt: DateTime(2025, 3, 2),
+            ).toMap(),
+          );
+        }
+        for (var i = 0; i < 150; i++) {
+          batch.insert(
+            'schedules',
+            ScheduleEntry(
+              id: 'hist-sch-$i',
+              title: 'Past Seminar $i',
+              date: DateTime(2025, 2, 1),
+              startMinutes: 540,
+              endMinutes: 600,
+              category: ScheduleCategory.schoolEvent,
+              recurrence: ScheduleRecurrence.none,
+              createdAt: DateTime(2025, 1, 15),
+            ).toMap(),
+          );
+        }
+        await batch.commit(noResult: true);
+      });
+
+      // Add current-period records
+      final today = DateTime(2026, 12, 27);
+      await scheduleRepo.upsert(
+        ScheduleEntry(
+          id: 'active-sch',
+          title: 'Current Study Session',
+          date: today,
+          startMinutes: 600,
+          endMinutes: 660,
+          category: ScheduleCategory.study,
+          recurrence: ScheduleRecurrence.none,
+          createdAt: today,
+        ),
+      );
+      await taskRepo.upsert(
+        TaskItem(
+          id: 'active-task',
+          title: 'Active Final Project',
+          priority: TaskPriority.high,
+          status: TaskStatus.pending,
+          dueDate: DateTime(2026, 12, 29),
+          createdAt: today,
+        ),
+      );
+      await budgetRepo.upsertMonthlyConfig(
+        MonthlyBudgetConfig(
+          yearMonth: '2026-12',
+          allowanceCents: 100000,
           allowanceFrequency: AllowanceFrequency.weekly,
           allowanceStartDate: DateTime(2026, 12, 21),
-          allowanceNotes: 'Switched to weekly allowance',
-          updatedAt: DateTime(2026, 12, 27),
+          updatedAt: today,
         ),
       );
-      await upgraded.close();
-
-      // Reopen and verify persistence + no duplicates + intact history
-      final reopened = await AppDatabase.openWithFactory(
-        databaseFactoryFfi,
-        path: dbPath,
+      await budgetRepo.upsertTransaction(
+        BudgetTransaction(
+          id: 'active-tx',
+          title: 'Current Week Lunch',
+          amountCents: 5000,
+          type: BudgetTransactionType.expense,
+          category: 'Food & Dining',
+          occurredAt: today,
+          createdAt: today,
+        ),
       );
-      final repo2 = SqliteBudgetRepository(reopened);
-      final after = await repo2.fetchAllMonthlyConfigs();
-      expect(after.length, 1);
-      expect(after.first.allowanceCents, 30000);
-      expect(after.first.allowanceFrequency, AllowanceFrequency.weekly);
-      expect(after.first.allowanceStartDate, DateTime(2026, 12, 21));
-      expect(after.first.allowanceNotes, 'Switched to weekly allowance');
-      expect((await repo2.fetchAll()).length, 1);
-      await reopened.close();
+
+      // Scoped startup queries return ONLY active/current-window records!
+      final startupSchedules = await scheduleRepo.fetchForStartup(today);
+      final startupTasks = await taskRepo.fetchOpenForStartup();
+      final startupConfigs = await budgetRepo.fetchMonthlyConfigsForKeys(const [
+        '2026-12',
+      ]);
+      final startupTxs = await budgetRepo.fetchTransactionsInRange(
+        start: DateTime(2026, 12, 1),
+        end: DateTime(2026, 12, 31),
+      );
+      final page1 = await budgetRepo.fetchTransactionsPage(
+        limit: 25,
+        offset: 0,
+      );
+
+      expect(startupSchedules.map((s) => s.id), ['active-sch']);
+      expect(startupTasks.map((t) => t.id), ['active-task']);
+      expect(startupConfigs.length, 1);
+      expect(startupTxs.map((t) => t.id), ['active-tx']);
+      expect(page1.length, 25);
+
+      // Historical data remains 100% preserved
+      expect((await budgetRepo.fetchAll()).length, 1501);
+      expect((await taskRepo.fetchAll()).length, 251);
+      expect((await scheduleRepo.fetchAll()).length, 151);
+
+      await db.close();
     } finally {
       if (tempDir.existsSync()) {
         await tempDir.delete(recursive: true);

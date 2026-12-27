@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/core/utils/startup_perf_tracker.dart';
 import 'package:student_planner/data/database/database_provider.dart';
 import 'package:student_planner/features/budget/models/budget_transaction.dart';
 import 'package:student_planner/features/budget/repositories/budget_repository.dart';
@@ -43,9 +44,9 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SqliteSettingsRepository(ref.watch(appDatabaseProvider)),
 );
 
-/// Single-pass startup data bundle preloaded while the branded splash screen
-/// is visible so providers mount with immediate data and never double-query
-/// SQLite during launch.
+/// Essential startup data bundle preloaded while the branded splash screen is
+/// visible so Dashboard mounts immediately without blocking on historical
+/// records, reports, or notification channel setup.
 @immutable
 class AppStartupPreload {
   const AppStartupPreload({
@@ -53,12 +54,18 @@ class AppStartupPreload {
     required this.schedules,
     required this.tasks,
     required this.budgetState,
+    this.isPartialStartupSnapshot = false,
   });
 
   final AppSettings settings;
   final List<ScheduleEntry> schedules;
   final List<TaskItem> tasks;
   final BudgetState budgetState;
+
+  /// When `true`, only active/current-period records were preloaded before
+  /// showing Dashboard; full historical records are hydrated asynchronously
+  /// after Dashboard's first interactive frame.
+  final bool isPartialStartupSnapshot;
 }
 
 final appStartupPreloadProvider = Provider<AppStartupPreload?>((ref) => null);
@@ -114,21 +121,51 @@ final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
 
 class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
   bool _consumedPreload = false;
+  bool _fullHistoryLoaded = false;
+  int _mutationEpoch = 0;
+  Future<void>? _hydrationFuture;
 
   @override
   Future<List<ScheduleEntry>> build() async {
     final preload = ref.read(appStartupPreloadProvider);
     if (!_consumedPreload && preload != null) {
       _consumedPreload = true;
+      _fullHistoryLoaded = !preload.isPartialStartupSnapshot;
       return preload.schedules;
     }
+    _fullHistoryLoaded = true;
     return ref.watch(scheduleRepositoryProvider).fetchAll();
   }
 
+  /// Lazily hydrates historical past one-time schedule entries in the
+  /// background after Dashboard becomes interactive.
+  Future<void> hydrateFullHistoryIfNeeded() {
+    if (_fullHistoryLoaded) return Future<void>.value();
+    final inFlight = _hydrationFuture;
+    if (inFlight != null) return inFlight;
+
+    final startEpoch = _mutationEpoch;
+    final future = () async {
+      final all = await ref.read(scheduleRepositoryProvider).fetchAll();
+      if (_mutationEpoch != startEpoch) return;
+      _fullHistoryLoaded = true;
+      state = AsyncData(all);
+    }();
+
+    _hydrationFuture = future;
+    return future.whenComplete(() {
+      if (identical(_hydrationFuture, future)) {
+        _hydrationFuture = null;
+      }
+    });
+  }
+
   Future<void> saveSchedule(ScheduleEntry entry) async {
+    _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
     await repo.upsert(entry);
     final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
     state = AsyncData(updated);
 
     final settings = ref.read(settingsProvider).value ?? const AppSettings();
@@ -137,13 +174,15 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
         .scheduleForScheduleEntry(entry, settings);
   }
 
-  /// Edits a single occurrence of a recurring schedule by excluding [date]
-  /// from [series] and saving [singleOverride] as a one-time entry.
+  /// Edits a single occurrence of a recurring schedule by excluding
+  /// [occurrenceDate] from [series] and saving [singleOverride] as a one-time
+  /// entry.
   Future<void> editSingleOccurrence({
     required ScheduleEntry series,
     required DateTime occurrenceDate,
     required ScheduleEntry singleOverride,
   }) async {
+    _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
     await repo.excludeOccurrence(series, occurrenceDate);
     final standalone = singleOverride.copyWith(
@@ -156,6 +195,7 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
     );
     await repo.upsert(standalone);
     final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
     state = AsyncData(updated);
 
     final settings = ref.read(settingsProvider).value ?? const AppSettings();
@@ -167,22 +207,31 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
     required ScheduleEntry series,
     required DateTime occurrenceDate,
   }) async {
+    _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
     await repo.excludeOccurrence(series, occurrenceDate);
-    state = AsyncData(await repo.fetchAll());
+    final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> deleteSchedule(String id) async {
+    _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
     await repo.deleteById(id);
-    state = AsyncData(await repo.fetchAll());
+    final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
     await ref
         .read(notificationSchedulerProvider)
         .cancelForRecordId('schedule:$id');
   }
 
   Future<void> reload() async {
-    state = AsyncData(await ref.read(scheduleRepositoryProvider).fetchAll());
+    _mutationEpoch++;
+    final updated = await ref.read(scheduleRepositoryProvider).fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 }
 
@@ -197,21 +246,52 @@ final schedulesProvider =
 
 class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
   bool _consumedPreload = false;
+  bool _fullHistoryLoaded = false;
+  int _mutationEpoch = 0;
+  Future<void>? _hydrationFuture;
 
   @override
   Future<List<TaskItem>> build() async {
     final preload = ref.read(appStartupPreloadProvider);
     if (!_consumedPreload && preload != null) {
       _consumedPreload = true;
+      _fullHistoryLoaded = !preload.isPartialStartupSnapshot;
       return preload.tasks;
     }
+    _fullHistoryLoaded = true;
     return ref.watch(taskRepositoryProvider).fetchAll();
   }
 
+  /// Lazily hydrates completed historical tasks in the background after
+  /// Dashboard becomes interactive.
+  Future<void> hydrateFullHistoryIfNeeded() {
+    if (_fullHistoryLoaded) return Future<void>.value();
+    final inFlight = _hydrationFuture;
+    if (inFlight != null) return inFlight;
+
+    final startEpoch = _mutationEpoch;
+    final future = () async {
+      final all = await ref.read(taskRepositoryProvider).fetchAll();
+      if (_mutationEpoch != startEpoch) return;
+      _fullHistoryLoaded = true;
+      state = AsyncData(all);
+    }();
+
+    _hydrationFuture = future;
+    return future.whenComplete(() {
+      if (identical(_hydrationFuture, future)) {
+        _hydrationFuture = null;
+      }
+    });
+  }
+
   Future<void> saveTask(TaskItem task) async {
+    _mutationEpoch++;
     final repo = ref.read(taskRepositoryProvider);
     await repo.upsert(task);
-    state = AsyncData(await repo.fetchAll());
+    final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
 
     final settings = ref.read(settingsProvider).value ?? const AppSettings();
     await ref
@@ -232,14 +312,20 @@ class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
   }
 
   Future<void> deleteTask(String id) async {
+    _mutationEpoch++;
     final repo = ref.read(taskRepositoryProvider);
     await repo.deleteById(id);
-    state = AsyncData(await repo.fetchAll());
+    final updated = await repo.fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
     await ref.read(notificationSchedulerProvider).cancelForRecordId('task:$id');
   }
 
   Future<void> reload() async {
-    state = AsyncData(await ref.read(taskRepositoryProvider).fetchAll());
+    _mutationEpoch++;
+    final updated = await ref.read(taskRepositoryProvider).fetchAll();
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 }
 
@@ -248,30 +334,41 @@ final tasksProvider = AsyncNotifierProvider<TasksNotifier, List<TaskItem>>(
 );
 
 // ---------------------------------------------------------------------------
-// Budget State
+// Budget State (with per-snapshot memoized summaries)
 // ---------------------------------------------------------------------------
 
-@immutable
 class BudgetState {
-  const BudgetState({
+  BudgetState({
     required this.transactions,
     required this.monthlyConfigs,
     required this.customCategories,
+    this.isFullHistoryLoaded = true,
   });
 
   final List<BudgetTransaction> transactions;
   final Map<String, MonthlyBudgetConfig> monthlyConfigs;
   final List<BudgetCategory> customCategories;
+  final bool isFullHistoryLoaded;
+
+  final Map<String, BudgetSummary> _monthSummaryCache =
+      <String, BudgetSummary>{};
+  final Map<String, BudgetSummary> _activeSummaryCache =
+      <String, BudgetSummary>{};
 
   BudgetSummary summaryForMonth(
     DateTime month, {
     int weekStartDay = DateTime.monday,
   }) {
-    return BudgetLogic.calculateMonthSummary(
-      yearMonth: AppFormatters.yearMonthKey(month),
-      monthlyConfigs: monthlyConfigs,
-      transactions: transactions,
-      weekStartDay: weekStartDay,
+    final ym = AppFormatters.yearMonthKey(month);
+    final cacheKey = '$ym|$weekStartDay';
+    return _monthSummaryCache.putIfAbsent(
+      cacheKey,
+      () => BudgetLogic.calculateMonthSummary(
+        yearMonth: ym,
+        monthlyConfigs: monthlyConfigs,
+        transactions: transactions,
+        weekStartDay: weekStartDay,
+      ),
     );
   }
 
@@ -279,11 +376,16 @@ class BudgetState {
     DateTime referenceDate, {
     int weekStartDay = DateTime.monday,
   }) {
-    return BudgetLogic.calculateActivePeriodSummary(
-      referenceDate: referenceDate,
-      monthlyConfigs: monthlyConfigs,
-      transactions: transactions,
-      weekStartDay: weekStartDay,
+    final dayIso = AppFormatters.dateToIso(referenceDate);
+    final cacheKey = '$dayIso|$weekStartDay';
+    return _activeSummaryCache.putIfAbsent(
+      cacheKey,
+      () => BudgetLogic.calculateActivePeriodSummary(
+        referenceDate: referenceDate,
+        monthlyConfigs: monthlyConfigs,
+        transactions: transactions,
+        weekStartDay: weekStartDay,
+      ),
     );
   }
 
@@ -300,48 +402,91 @@ class BudgetState {
 
 class BudgetNotifier extends AsyncNotifier<BudgetState> {
   bool _consumedPreload = false;
+  bool _fullHistoryLoaded = false;
+  int _mutationEpoch = 0;
+  Future<void>? _hydrationFuture;
 
   @override
   Future<BudgetState> build() async {
     final preload = ref.read(appStartupPreloadProvider);
     if (!_consumedPreload && preload != null) {
       _consumedPreload = true;
+      _fullHistoryLoaded = !preload.isPartialStartupSnapshot;
       return preload.budgetState;
     }
-    return _loadAll();
+    _fullHistoryLoaded = true;
+    return _loadAll(ref.watch(budgetRepositoryProvider));
   }
 
-  Future<BudgetState> _loadAll() async {
-    final repo = ref.watch(budgetRepositoryProvider);
-    final transactions = await repo.fetchAll();
-    final configsList = await repo.fetchAllMonthlyConfigs();
-    final configs = <String, MonthlyBudgetConfig>{
-      for (final c in configsList) c.yearMonth: c,
-    };
-    final customCategories = await repo.fetchCustomCategories();
+  Future<BudgetState> _loadAll(BudgetRepository repo) async {
+    late final List<BudgetTransaction> transactions;
+    late final List<MonthlyBudgetConfig> configsList;
+    late final List<BudgetCategory> customCategories;
+
+    await Future.wait<void>([
+      repo.fetchAll().then((v) => transactions = v),
+      repo.fetchAllMonthlyConfigs().then((v) => configsList = v),
+      repo.fetchCustomCategories().then((v) => customCategories = v),
+    ]);
+
     return BudgetState(
       transactions: transactions,
-      monthlyConfigs: configs,
+      monthlyConfigs: <String, MonthlyBudgetConfig>{
+        for (final c in configsList) c.yearMonth: c,
+      },
       customCategories: customCategories,
+      isFullHistoryLoaded: true,
     );
   }
 
+  /// Lazily loads historical transactions, past monthly configs, and custom
+  /// categories after the initial Dashboard viewport is interactive.
+  Future<void> hydrateFullHistoryIfNeeded() {
+    if (_fullHistoryLoaded) return Future<void>.value();
+    final inFlight = _hydrationFuture;
+    if (inFlight != null) return inFlight;
+
+    final startEpoch = _mutationEpoch;
+    final future = () async {
+      final full = await _loadAll(ref.read(budgetRepositoryProvider));
+      if (_mutationEpoch != startEpoch) return;
+      _fullHistoryLoaded = true;
+      state = AsyncData(full);
+    }();
+
+    _hydrationFuture = future;
+    return future.whenComplete(() {
+      if (identical(_hydrationFuture, future)) {
+        _hydrationFuture = null;
+      }
+    });
+  }
+
   Future<void> saveTransaction(BudgetTransaction tx) async {
+    _mutationEpoch++;
     final repo = ref.read(budgetRepositoryProvider);
     await repo.upsertTransaction(tx);
-    state = AsyncData(await _loadAll());
+    final updated = await _loadAll(repo);
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> deleteTransaction(String id) async {
+    _mutationEpoch++;
     final repo = ref.read(budgetRepositoryProvider);
     await repo.deleteTransaction(id);
-    state = AsyncData(await _loadAll());
+    final updated = await _loadAll(repo);
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> saveMonthlyConfig(MonthlyBudgetConfig config) async {
+    _mutationEpoch++;
     final repo = ref.read(budgetRepositoryProvider);
     await repo.upsertMonthlyConfig(config);
-    state = AsyncData(await _loadAll());
+    final updated = await _loadAll(repo);
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> addCustomCategory(
@@ -350,24 +495,92 @@ class BudgetNotifier extends AsyncNotifier<BudgetState> {
   ) async {
     final trimmed = name.trim();
     if (trimmed.isEmpty) return;
+    _mutationEpoch++;
     final repo = ref.read(budgetRepositoryProvider);
     await repo.upsertCustomCategory(
       BudgetCategory(id: _uuid.v4(), name: trimmed, type: type),
     );
-    state = AsyncData(await _loadAll());
+    final updated = await _loadAll(repo);
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> deleteCustomCategory(String id) async {
+    _mutationEpoch++;
     final repo = ref.read(budgetRepositoryProvider);
     await repo.deleteCustomCategory(id);
-    state = AsyncData(await _loadAll());
+    final updated = await _loadAll(repo);
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 
   Future<void> reload() async {
-    state = AsyncData(await _loadAll());
+    _mutationEpoch++;
+    final updated = await _loadAll(ref.read(budgetRepositoryProvider));
+    _fullHistoryLoaded = true;
+    state = AsyncData(updated);
   }
 }
 
 final budgetProvider = AsyncNotifierProvider<BudgetNotifier, BudgetState>(
   BudgetNotifier.new,
+);
+
+// ---------------------------------------------------------------------------
+// Post-Dashboard Nonessential Background Hydration Coordinator
+// ---------------------------------------------------------------------------
+
+class BackgroundStartupHydrator {
+  BackgroundStartupHydrator(this._ref);
+
+  final Ref _ref;
+  Future<void>? _runningFuture;
+  bool _completed = false;
+
+  /// Runs nonessential startup work (notification plugin init + historical
+  /// records for secondary screens and analytics) strictly after the Dashboard
+  /// becomes visible and interactive.
+  Future<void> schedulePostDashboardHydration() {
+    if (_completed) return Future<void>.value();
+    final existing = _runningFuture;
+    if (existing != null) return existing;
+
+    final preload = _ref.read(appStartupPreloadProvider);
+    final needsHistoryHydration = preload?.isPartialStartupSnapshot ?? false;
+
+    final future = () async {
+      final sw = Stopwatch()..start();
+
+      // 1. Initialize local notification channel in background without
+      //    delaying Dashboard appearance.
+      await _ref.read(notificationSchedulerProvider).initialize();
+
+      // 2. Hydrate full historical data for secondary tabs & reports only if
+      //    startup used a viewport-scoped snapshot.
+      if (needsHistoryHydration) {
+        await Future.wait<void>([
+          _ref.read(schedulesProvider.notifier).hydrateFullHistoryIfNeeded(),
+          _ref.read(tasksProvider.notifier).hydrateFullHistoryIfNeeded(),
+          _ref.read(budgetProvider.notifier).hydrateFullHistoryIfNeeded(),
+        ]);
+      }
+
+      _completed = true;
+      StartupPerfTracker.logStage(
+        'background_post_dashboard_hydration',
+        sw.elapsedMilliseconds,
+      );
+    }();
+
+    _runningFuture = future;
+    return future.whenComplete(() {
+      if (identical(_runningFuture, future)) {
+        _runningFuture = null;
+      }
+    });
+  }
+}
+
+final backgroundStartupHydratorProvider = Provider<BackgroundStartupHydrator>(
+  BackgroundStartupHydrator.new,
 );

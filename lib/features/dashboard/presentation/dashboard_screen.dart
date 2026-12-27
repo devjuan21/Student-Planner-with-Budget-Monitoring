@@ -10,6 +10,7 @@ import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/router/app_routes.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/core/utils/startup_perf_tracker.dart';
 import 'package:student_planner/features/budget/models/budget_transaction.dart';
 import 'package:student_planner/features/budget/presentation/budget_form_sheets.dart';
 import 'package:student_planner/features/schedule/presentation/schedule_form_sheet.dart';
@@ -27,6 +28,23 @@ class DashboardScreen extends ConsumerStatefulWidget {
 
 class _DashboardScreenState extends ConsumerState<DashboardScreen> {
   String _searchQuery = '';
+  bool _loadSecondaryActivity = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupPerfTracker.markDashboardInteractive();
+      if (!mounted) return;
+      // Lazily enable below-the-fold secondary Activity section and trigger
+      // nonessential background hydration (notifications + historical records)
+      // strictly after the primary Dashboard viewport is interactive.
+      setState(() => _loadSecondaryActivity = true);
+      ref
+          .read(backgroundStartupHydratorProvider)
+          .schedulePostDashboardHydration();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -368,8 +386,11 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ? 118.0
         : AppSpacing.xl;
 
-    // Recent transactions for Activity compartment
-    final recentTx = budgetState?.transactions.take(3).toList() ?? const [];
+    // Lazily populate below-the-fold Activity compartment after Frame 1
+    final recentTx = _loadSecondaryActivity
+        ? (budgetState?.transactions.take(3).toList(growable: false) ??
+              const <BudgetTransaction>[])
+        : const <BudgetTransaction>[];
 
     return SafeArea(
       top: false,

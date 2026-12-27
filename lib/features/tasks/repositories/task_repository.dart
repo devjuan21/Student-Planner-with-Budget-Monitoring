@@ -5,6 +5,9 @@ import 'package:student_planner/features/tasks/models/task_item.dart';
 
 /// Repository contract for managing tasks and assignments.
 abstract interface class TaskRepository implements BaseRepository<TaskItem> {
+  /// Fetches only open (non-completed) tasks required for the initial
+  /// Dashboard upcoming & overdue summaries.
+  Future<List<TaskItem>> fetchOpenForStartup();
   Future<void> upsert(TaskItem task);
   Future<void> deleteById(String id);
 }
@@ -18,6 +21,16 @@ class SqliteTaskRepository implements TaskRepository {
   Future<List<TaskItem>> fetchAll() async {
     final rows = await _database.raw.query(
       'tasks',
+      orderBy: 'due_date_iso IS NULL, due_date_iso ASC, created_at_iso DESC',
+    );
+    return rows.map(TaskItem.fromMap).toList(growable: false);
+  }
+
+  @override
+  Future<List<TaskItem>> fetchOpenForStartup() async {
+    final rows = await _database.raw.query(
+      'tasks',
+      where: "status != 'completed'",
       orderBy: 'due_date_iso IS NULL, due_date_iso ASC, created_at_iso DESC',
     );
     return rows.map(TaskItem.fromMap).toList(growable: false);

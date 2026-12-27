@@ -180,6 +180,9 @@ class _RenderConnectedFoldersSurface extends RenderProxyBox {
     this._cornerRadius,
   );
 
+  @override
+  bool get isRepaintBoundary => true;
+
   NeumorphicTheme _theme;
   NeumorphicTheme get theme => _theme;
   set theme(NeumorphicTheme value) {

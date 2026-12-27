@@ -17,6 +17,8 @@ class _MemScheduleRepo implements ScheduleRepository {
   @override
   Future<List<ScheduleEntry>> fetchAll() async => List.unmodifiable(_items);
   @override
+  Future<List<ScheduleEntry>> fetchForStartup(DateTime today) => fetchAll();
+  @override
   Future<void> upsert(ScheduleEntry e) async {
     _items.removeWhere((x) => x.id == e.id);
     _items.add(e);
@@ -34,6 +36,9 @@ class _MemTaskRepo implements TaskRepository {
   @override
   Future<List<TaskItem>> fetchAll() async => List.unmodifiable(_items);
   @override
+  Future<List<TaskItem>> fetchOpenForStartup() async =>
+      _items.where((t) => !t.isCompleted).toList(growable: false);
+  @override
   Future<void> upsert(TaskItem t) async {
     _items.removeWhere((x) => x.id == t.id);
     _items.add(t);
@@ -50,6 +55,26 @@ class _MemBudgetRepo implements BudgetRepository {
   final List<BudgetCategory> _cats = [];
   @override
   Future<List<BudgetTransaction>> fetchAll() async => List.unmodifiable(_txs);
+  @override
+  Future<List<BudgetTransaction>> fetchTransactionsInRange({
+    required DateTime start,
+    required DateTime end,
+  }) async => List.unmodifiable(_txs);
+  @override
+  Future<List<BudgetTransaction>> fetchRecentTransactions({
+    int limit = 3,
+  }) async => _txs.take(limit).toList(growable: false);
+  @override
+  Future<List<BudgetTransaction>> fetchTransactionsPage({
+    required int limit,
+    required int offset,
+  }) async => _txs.skip(offset).take(limit).toList(growable: false);
+  @override
+  Future<List<MonthlyBudgetConfig>> fetchMonthlyConfigsForKeys(
+    List<String> yearMonths,
+  ) async => _configs.values
+      .where((c) => yearMonths.contains(c.yearMonth))
+      .toList(growable: false);
   @override
   Future<void> upsertTransaction(BudgetTransaction tx) async {
     _txs.removeWhere((x) => x.id == tx.id);

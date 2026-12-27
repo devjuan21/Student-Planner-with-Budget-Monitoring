@@ -3,7 +3,6 @@ import 'package:student_planner/features/schedule/models/schedule_entry.dart';
 import 'package:student_planner/features/schedule/services/schedule_service.dart';
 import 'package:student_planner/features/settings/models/app_settings.dart';
 import 'package:student_planner/features/tasks/models/task_item.dart';
-import 'package:timezone/data/latest.dart' as tz_data;
 import 'package:timezone/timezone.dart' as tz;
 
 /// Contract for scheduling, updating, and cancelling local reminders.
@@ -63,11 +62,17 @@ class NoOpNotificationScheduler implements NotificationScheduler {
 
 /// Real local notification manager backed by `flutter_local_notifications`
 /// and `timezone`.
+///
+/// Initialization is coalesced onto a single Future and uses the built-in
+/// `tz.UTC` location directly (since all fire timestamps are converted via
+/// `fireAt.toUtc()`), avoiding synchronous main-isolate parsing of the full
+/// global IANA timezone database binary during startup.
 class LocalNotificationService implements NotificationScheduler {
   LocalNotificationService() : _plugin = FlutterLocalNotificationsPlugin();
 
   final FlutterLocalNotificationsPlugin _plugin;
   bool _initialized = false;
+  Future<void>? _initializingFuture;
 
   static const AndroidNotificationDetails _androidDetails =
       AndroidNotificationDetails(
@@ -96,10 +101,21 @@ class LocalNotificationService implements NotificationScheduler {
       recordId.hashCode & 0x7FFFFFFF;
 
   @override
-  Future<void> initialize() async {
-    if (_initialized) return;
-    tz_data.initializeTimeZones();
+  Future<void> initialize() {
+    if (_initialized) return Future<void>.value();
+    final inFlight = _initializingFuture;
+    if (inFlight != null) return inFlight;
 
+    final future = _doInitialize();
+    _initializingFuture = future;
+    return future.whenComplete(() {
+      if (identical(_initializingFuture, future)) {
+        _initializingFuture = null;
+      }
+    });
+  }
+
+  Future<void> _doInitialize() async {
     const initSettings = InitializationSettings(
       android: AndroidInitializationSettings('@mipmap/ic_launcher'),
       iOS: DarwinInitializationSettings(

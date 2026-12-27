@@ -1,17 +1,13 @@
 import 'dart:math' as math;
 
 import 'package:material_ui/material_ui.dart';
+import 'package:student_planner/core/utils/startup_perf_tracker.dart';
 
 /// Japanese-stationery-inspired branded Kheyori splash and initialization screen.
 ///
-/// Features:
-/// - Layered blush-pink paper tones (`#F7E5EB`, `#F2DCE4`, `#EFCFD9`) with soft
-///   radial center lighting and delicate corner sakura petal silhouettes.
-/// - Responsive display of the original Kheyori emblem, sakura mark, wordmark,
-///   and Japanese subtitle (`assets/splash/kheyori_mark_wordmark.png`).
-/// - Crisp, legible Flutter typography for `"Plan today. Bloom tomorrow."`.
-/// - Subtle entrance choreography and a slender dusty-rose loading indicator
-///   (or an inline retry state if storage initialization fails).
+/// Designed to render standalone on Frame 1 without requiring a throwaway outer
+/// `MaterialApp` or `Scaffold`, while remaining compatible when wrapped inside
+/// `MaterialApp` in widget tests.
 class KheyoriSplashScreen extends StatefulWidget {
   const KheyoriSplashScreen({super.key, this.error, this.onRetry});
 
@@ -78,6 +74,9 @@ class _KheyoriSplashScreenState extends State<KheyoriSplashScreen>
     );
 
     _entranceController.forward();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      StartupPerfTracker.markSplashVisible();
+    });
   }
 
   @override
@@ -92,108 +91,127 @@ class _KheyoriSplashScreenState extends State<KheyoriSplashScreen>
     if (disableAnimations && !_entranceController.isCompleted) {
       _entranceController.value = 1.0;
     }
+    final dpr = MediaQuery.devicePixelRatioOf(context);
 
-    return Scaffold(
-      backgroundColor: KheyoriSplashScreen.blushBackground,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          const Positioned.fill(
-            child: CustomPaint(painter: _KheyoriSplashBackdropPainter()),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final maxW = constraints.maxWidth;
-                final maxH = constraints.maxHeight;
-                final isLandscape = maxW > maxH;
-                final shortestSide = math.min(maxW, maxH);
-
-                // Target ~60-64% of phone width in portrait; constrain cleanly
-                // by height in landscape so content never overflows or clips.
-                final double logoWidth = isLandscape
-                    ? (maxH * 0.50).clamp(130.0, 250.0)
-                    : (maxW * 0.62).clamp(196.0, 320.0);
-
-                final double taglineFontSize = (shortestSide * 0.041).clamp(
-                  14.5,
-                  17.5,
-                );
-                final double spacingBelowLogo = isLandscape ? 10.0 : 18.0;
-                final double spacingBelowTagline = isLandscape ? 18.0 : 30.0;
-
-                return Align(
-                  alignment: isLandscape
-                      ? Alignment.center
-                      : const Alignment(0.0, -0.08),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 28,
-                      vertical: 16,
-                    ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FadeTransition(
-                          opacity: _logoOpacity,
-                          child: ScaleTransition(
-                            scale: _logoScale,
-                            child: ConstrainedBox(
-                              constraints: BoxConstraints(
-                                maxWidth: logoWidth,
-                                maxHeight: isLandscape
-                                    ? maxH * 0.52
-                                    : maxH * 0.46,
-                              ),
-                              child: Image.asset(
-                                KheyoriSplashScreen.logoAssetPath,
-                                width: logoWidth,
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.high,
-                                semanticLabel: 'Kheyori logo',
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: spacingBelowLogo),
-                        FadeTransition(
-                          opacity: _taglineOpacity,
-                          child: SlideTransition(
-                            position: _taglineSlide,
-                            child: Text(
-                              KheyoriSplashScreen.tagline,
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                fontSize: taglineFontSize,
-                                fontWeight: FontWeight.w500,
-                                letterSpacing: 0.85,
-                                height: 1.35,
-                                color: KheyoriSplashScreen.mutedMauveAccent,
-                              ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: spacingBelowTagline),
-                        if (widget.error != null)
-                          _SplashErrorNotice(
-                            error: widget.error!,
-                            onRetry: widget.onRetry,
-                          )
-                        else
-                          FadeTransition(
-                            opacity: _indicatorOpacity,
-                            child: _KheyoriSlimProgressBar(
-                              animate: !disableAnimations,
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                );
-              },
+    return ColoredBox(
+      color: KheyoriSplashScreen.blushBackground,
+      child: DefaultTextStyle(
+        style: const TextStyle(
+          fontSize: 15,
+          color: KheyoriSplashScreen.deepMauveText,
+          decoration: TextDecoration.none,
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            const Positioned.fill(
+              child: RepaintBoundary(
+                child: CustomPaint(
+                  isComplex: true,
+                  willChange: false,
+                  painter: _KheyoriSplashBackdropPainter(),
+                ),
+              ),
             ),
-          ),
-        ],
+            SafeArea(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final maxW = constraints.maxWidth;
+                  final maxH = constraints.maxHeight;
+                  final isLandscape = maxW > maxH;
+                  final shortestSide = math.min(maxW, maxH);
+
+                  final double logoWidth = isLandscape
+                      ? (maxH * 0.50).clamp(130.0, 250.0)
+                      : (maxW * 0.62).clamp(196.0, 320.0);
+                  final int targetCacheWidth = (logoWidth * dpr).round().clamp(
+                    128,
+                    764,
+                  );
+
+                  final double taglineFontSize = (shortestSide * 0.041).clamp(
+                    14.5,
+                    17.5,
+                  );
+                  final double spacingBelowLogo = isLandscape ? 10.0 : 18.0;
+                  final double spacingBelowTagline = isLandscape ? 18.0 : 30.0;
+
+                  return Align(
+                    alignment: isLandscape
+                        ? Alignment.center
+                        : const Alignment(0.0, -0.08),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 28,
+                        vertical: 16,
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          FadeTransition(
+                            opacity: _logoOpacity,
+                            child: ScaleTransition(
+                              scale: _logoScale,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(
+                                  maxWidth: logoWidth,
+                                  maxHeight: isLandscape
+                                      ? maxH * 0.52
+                                      : maxH * 0.46,
+                                ),
+                                child: Image.asset(
+                                  KheyoriSplashScreen.logoAssetPath,
+                                  width: logoWidth,
+                                  cacheWidth: targetCacheWidth,
+                                  fit: BoxFit.contain,
+                                  filterQuality: FilterQuality.medium,
+                                  semanticLabel: 'Kheyori logo',
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: spacingBelowLogo),
+                          FadeTransition(
+                            opacity: _taglineOpacity,
+                            child: SlideTransition(
+                              position: _taglineSlide,
+                              child: Text(
+                                KheyoriSplashScreen.tagline,
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  fontSize: taglineFontSize,
+                                  fontWeight: FontWeight.w500,
+                                  letterSpacing: 0.85,
+                                  height: 1.35,
+                                  color: KheyoriSplashScreen.mutedMauveAccent,
+                                ),
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: spacingBelowTagline),
+                          if (widget.error != null)
+                            _SplashErrorNotice(
+                              error: widget.error!,
+                              onRetry: widget.onRetry,
+                            )
+                          else
+                            FadeTransition(
+                              opacity: _indicatorOpacity,
+                              child: RepaintBoundary(
+                                child: _KheyoriSlimProgressBar(
+                                  animate: !disableAnimations,
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -329,17 +347,31 @@ class _SplashErrorNotice extends StatelessWidget {
           ),
           if (onRetry != null) ...[
             const SizedBox(height: 14),
-            FilledButton.tonal(
-              onPressed: onRetry,
-              style: FilledButton.styleFrom(
-                backgroundColor: KheyoriSplashScreen.deeperWave,
-                foregroundColor: KheyoriSplashScreen.deepMauveText,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 22,
-                  vertical: 10,
+            Semantics(
+              button: true,
+              label: 'Retry',
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: onRetry,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 22,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: KheyoriSplashScreen.deeperWave,
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: const Text(
+                    'Retry',
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w600,
+                      color: KheyoriSplashScreen.deepMauveText,
+                    ),
+                  ),
                 ),
               ),
-              child: const Text('Retry'),
             ),
           ],
         ],
@@ -467,9 +499,7 @@ class _KheyoriSplashBackdropPainter extends CustomPainter {
     final halfW = length * 0.33;
 
     final petal = Path()
-      // Tapered petal base
       ..moveTo(0, halfL)
-      // Left curve sweeping up to upper-left lobe
       ..cubicTo(
         -halfW * 0.95,
         halfL * 0.35,
@@ -478,10 +508,8 @@ class _KheyoriSplashBackdropPainter extends CustomPainter {
         -halfW * 0.24,
         -halfL,
       )
-      // Subtle signature sakura apical V-notch at tip
       ..lineTo(0, -halfL * 0.80)
       ..lineTo(halfW * 0.24, -halfL)
-      // Right curve sweeping back down to base
       ..cubicTo(
         halfW * 1.05,
         -halfL * 0.55,
