@@ -135,8 +135,23 @@ class _NeumorphicDatePickerDialogState
       insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 380),
-        child: MainSurfaceContainer(
+        child: Container(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 18),
+          decoration: BoxDecoration(
+            color: neu.baseColor,
+            borderRadius: BorderRadius.circular(NeumorphicSizes.panelRadius),
+            border: Border.all(
+              color: neu.borderHighlight.withValues(alpha: 0.45),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.20),
+                offset: const Offset(0, 12),
+                blurRadius: 28,
+              ),
+            ],
+          ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
