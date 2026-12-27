@@ -168,19 +168,30 @@ class _MonthlyBudgetSheet extends ConsumerStatefulWidget {
 class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _allowanceCtrl;
+  late final TextEditingController _notesCtrl;
   late final TextEditingController _limitCtrl;
   late final TextEditingController _goalCtrl;
+  late AllowanceFrequency _frequency;
+  late DateTime _startDate;
   bool _isSaving = false;
 
   @override
   void initState() {
     super.initState();
     final e = widget.existing;
+    _frequency = e?.allowanceFrequency ?? AllowanceFrequency.monthly;
+    final today = AppFormatters.dateOnly(DateTime.now());
+    final defaultStart =
+        (today.year == widget.month.year && today.month == widget.month.month)
+        ? today
+        : DateTime(widget.month.year, widget.month.month, 1);
+    _startDate = e?.allowanceStartDate ?? defaultStart;
     _allowanceCtrl = TextEditingController(
       text: e != null && e.allowanceCents > 0
           ? (e.allowanceCents / 100.0).toStringAsFixed(2)
           : '',
     );
+    _notesCtrl = TextEditingController(text: e?.allowanceNotes ?? '');
     _limitCtrl = TextEditingController(
       text: e?.spendingLimitCents != null
           ? (e!.spendingLimitCents! / 100.0).toStringAsFixed(2)
@@ -196,9 +207,22 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
   @override
   void dispose() {
     _allowanceCtrl.dispose();
+    _notesCtrl.dispose();
     _limitCtrl.dispose();
     _goalCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickStartDate() async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: _startDate,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2035),
+    );
+    if (picked != null) {
+      setState(() => _startDate = AppFormatters.dateOnly(picked));
+    }
   }
 
   Future<void> _submit() async {
@@ -216,10 +240,21 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
       final goalCents = _goalCtrl.text.trim().isEmpty
           ? null
           : AppFormatters.parseCurrencyToCents(_goalCtrl.text);
+      final notes = _notesCtrl.text.trim().isEmpty
+          ? null
+          : _notesCtrl.text.trim();
+
+      // Update the existing record's yearMonth when editing so we never create
+      // duplicate allowances for the same period.
+      final targetYearMonth =
+          widget.existing?.yearMonth ?? AppFormatters.yearMonthKey(_startDate);
 
       final config = MonthlyBudgetConfig(
-        yearMonth: AppFormatters.yearMonthKey(widget.month),
+        yearMonth: targetYearMonth,
         allowanceCents: allowanceCents,
+        allowanceFrequency: _frequency,
+        allowanceStartDate: _startDate,
+        allowanceNotes: notes,
         spendingLimitCents: limitCents,
         savingsGoalCents: goalCents,
         updatedAt: DateTime.now(),
@@ -227,9 +262,9 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
       await ref.read(budgetProvider.notifier).saveMonthlyConfig(config);
       if (mounted) {
         Navigator.of(context).pop();
-        ScaffoldMessenger.of(
-          context,
-        ).showSnackBar(const SnackBar(content: Text('Monthly budget saved.')));
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('${_frequency.label} allowance saved.')),
+        );
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -248,6 +283,9 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final isEditing =
+        widget.existing != null && widget.existing!.allowanceCents > 0;
 
     return NeumorphicSheetWrapper(
       child: Form(
@@ -257,8 +295,27 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Monthly Budget (${AppFormatters.yearMonthKey(widget.month)})',
+              isEditing ? 'Edit Allowance' : 'Add Allowance',
               style: textTheme.titleLarge,
+            ),
+            const SizedBox(height: AppSpacing.xxs),
+            Text(
+              _frequency == AllowanceFrequency.weekly
+                  ? 'Resets every week starting on ${settings.weekStartDay == DateTime.sunday ? 'Sunday' : 'Monday'}.'
+                  : 'Applied as your budget allowance for the month.',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.md),
+            NeumorphicSegmentedTrack(
+              labels: const <String>['Monthly', 'Weekly'],
+              selectedIndex: _frequency == AllowanceFrequency.monthly ? 0 : 1,
+              onSelected: (index) => setState(
+                () => _frequency = index == 0
+                    ? AllowanceFrequency.monthly
+                    : AllowanceFrequency.weekly,
+              ),
             ),
             const SizedBox(height: AppSpacing.md),
             NeumorphicFieldBox(
@@ -268,9 +325,27 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
                   decimal: true,
                 ),
                 decoration: InputDecoration(
-                  labelText: 'Monthly Allowance (${settings.currencySymbol})',
+                  labelText:
+                      '${_frequency.label} Allowance (${settings.currencySymbol})',
                 ),
                 validator: _validateOptionalAmount,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicPillButton(
+              label:
+                  'Start Date: ${AppFormatters.formatDate(_startDate, settings)}',
+              icon: Icons.calendar_today_outlined,
+              onPressed: _pickStartDate,
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _notesCtrl,
+                maxLines: 2,
+                decoration: const InputDecoration(
+                  labelText: 'Notes (optional)',
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
@@ -304,7 +379,9 @@ class _MonthlyBudgetSheetState extends ConsumerState<_MonthlyBudgetSheet> {
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
               onPressed: _isSaving ? null : _submit,
-              child: Text(_isSaving ? 'Saving...' : 'Save Monthly Budget'),
+              child: Text(
+                _isSaving ? 'Saving...' : 'Save ${_frequency.label} Allowance',
+              ),
             ),
           ],
         ),

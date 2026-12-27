@@ -10,6 +10,15 @@ enum BudgetTransactionType {
   final String label;
 }
 
+/// Cadence of a student's configured allowance.
+enum AllowanceFrequency {
+  monthly('Monthly'),
+  weekly('Weekly');
+
+  const AllowanceFrequency(this.label);
+  final String label;
+}
+
 /// Built-in default category labels offered in forms (no transactions created).
 const List<String> defaultExpenseCategories = <String>[
   'Food & Dining',
@@ -66,19 +75,25 @@ class BudgetCategory {
   }
 }
 
-/// Monthly budget configuration for a specific `YYYY-MM` period.
+/// Budget & allowance configuration for a specific `YYYY-MM` period.
 @immutable
 class MonthlyBudgetConfig {
   const MonthlyBudgetConfig({
     required this.yearMonth,
     required this.allowanceCents,
     required this.updatedAt,
+    this.allowanceFrequency = AllowanceFrequency.monthly,
+    this.allowanceStartDate,
+    this.allowanceNotes,
     this.spendingLimitCents,
     this.savingsGoalCents,
   });
 
   final String yearMonth;
   final int allowanceCents;
+  final AllowanceFrequency allowanceFrequency;
+  final DateTime? allowanceStartDate;
+  final String? allowanceNotes;
   final int? spendingLimitCents;
   final int? savingsGoalCents;
   final DateTime updatedAt;
@@ -86,6 +101,11 @@ class MonthlyBudgetConfig {
   MonthlyBudgetConfig copyWith({
     String? yearMonth,
     int? allowanceCents,
+    AllowanceFrequency? allowanceFrequency,
+    DateTime? allowanceStartDate,
+    bool clearAllowanceStartDate = false,
+    String? allowanceNotes,
+    bool clearAllowanceNotes = false,
     int? spendingLimitCents,
     bool clearSpendingLimit = false,
     int? savingsGoalCents,
@@ -95,6 +115,13 @@ class MonthlyBudgetConfig {
     return MonthlyBudgetConfig(
       yearMonth: yearMonth ?? this.yearMonth,
       allowanceCents: allowanceCents ?? this.allowanceCents,
+      allowanceFrequency: allowanceFrequency ?? this.allowanceFrequency,
+      allowanceStartDate: clearAllowanceStartDate
+          ? null
+          : (allowanceStartDate ?? this.allowanceStartDate),
+      allowanceNotes: clearAllowanceNotes
+          ? null
+          : (allowanceNotes ?? this.allowanceNotes),
       spendingLimitCents: clearSpendingLimit
           ? null
           : (spendingLimitCents ?? this.spendingLimitCents),
@@ -109,6 +136,11 @@ class MonthlyBudgetConfig {
     return <String, Object?>{
       'year_month': yearMonth,
       'allowance_cents': allowanceCents,
+      'allowance_frequency': allowanceFrequency.name,
+      'allowance_start_date_iso': allowanceStartDate != null
+          ? AppFormatters.dateToIso(allowanceStartDate!)
+          : null,
+      'allowance_notes': allowanceNotes,
       'spending_limit_cents': spendingLimitCents,
       'savings_goal_cents': savingsGoalCents,
       'updated_at_iso': updatedAt.toIso8601String(),
@@ -116,9 +148,18 @@ class MonthlyBudgetConfig {
   }
 
   factory MonthlyBudgetConfig.fromMap(Map<String, Object?> map) {
+    final startIso = map['allowance_start_date_iso'] as String?;
     return MonthlyBudgetConfig(
       yearMonth: map['year_month']! as String,
       allowanceCents: (map['allowance_cents'] as int?) ?? 0,
+      allowanceFrequency: AllowanceFrequency.values.firstWhere(
+        (f) => f.name == (map['allowance_frequency'] as String?),
+        orElse: () => AllowanceFrequency.monthly,
+      ),
+      allowanceStartDate: startIso != null && startIso.isNotEmpty
+          ? AppFormatters.parseIsoDate(startIso)
+          : null,
+      allowanceNotes: map['allowance_notes'] as String?,
       spendingLimitCents: map['spending_limit_cents'] as int?,
       savingsGoalCents: map['savings_goal_cents'] as int?,
       updatedAt: DateTime.parse(map['updated_at_iso']! as String),
@@ -212,7 +253,7 @@ class BudgetTransaction {
   }
 }
 
-/// Computed summary for a budget period (month or custom date range).
+/// Computed summary for a budget period (week, month, or custom date range).
 @immutable
 class BudgetSummary {
   const BudgetSummary({
@@ -220,6 +261,9 @@ class BudgetSummary {
     required this.additionalIncomeCents,
     required this.totalExpensesCents,
     required this.categoryTotalsCents,
+    this.allowanceFrequency,
+    this.periodStart,
+    this.periodEnd,
     this.spendingLimitCents,
     this.savingsGoalCents,
   });
@@ -227,6 +271,9 @@ class BudgetSummary {
   final int allowanceCents;
   final int additionalIncomeCents;
   final int totalExpensesCents;
+  final AllowanceFrequency? allowanceFrequency;
+  final DateTime? periodStart;
+  final DateTime? periodEnd;
   final int? spendingLimitCents;
   final int? savingsGoalCents;
   final Map<String, int> categoryTotalsCents;

@@ -58,6 +58,7 @@ class _ReportsScreenState extends ConsumerState<ReportsScreen> {
             end: end,
             monthlyConfigs: budgetState.monthlyConfigs,
             transactions: budgetState.transactions,
+            weekStartDay: settings.weekStartDay,
           )
         : null;
 

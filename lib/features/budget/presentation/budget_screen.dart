@@ -41,13 +41,15 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
   ];
 
   late DateTime _selectedMonth;
+  late DateTime _referenceDate;
   int _typeFilterIndex = 0; // 0 = All, 1 = Expenses, 2 = Income
   String _searchQuery = '';
 
   @override
   void initState() {
     super.initState();
-    final now = DateTime.now();
+    final now = AppFormatters.dateOnly(DateTime.now());
+    _referenceDate = now;
     _selectedMonth = DateTime(now.year, now.month, 1);
   }
 
@@ -58,6 +60,19 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
         _selectedMonth.month + delta,
         1,
       );
+      final today = AppFormatters.dateOnly(DateTime.now());
+      _referenceDate =
+          (today.year == _selectedMonth.year &&
+              today.month == _selectedMonth.month)
+          ? today
+          : _selectedMonth;
+    });
+  }
+
+  void _stepWeek(int deltaWeeks) {
+    setState(() {
+      _referenceDate = _referenceDate.add(Duration(days: 7 * deltaWeeks));
+      _selectedMonth = DateTime(_referenceDate.year, _referenceDate.month, 1);
     });
   }
 
@@ -107,11 +122,24 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
             child: Text('Could not load budget: $err'),
           ),
           data: (budgetState) {
-            final summary = budgetState.summaryForMonth(_selectedMonth);
             final monthConfig = budgetState.monthlyConfigs[ym];
+            final summary = budgetState.summaryForActivePeriod(
+              _referenceDate,
+              weekStartDay: settings.weekStartDay,
+            );
+            final isWeekly =
+                summary.allowanceFrequency == AllowanceFrequency.weekly;
             final monthTransactions = budgetState.transactions
                 .where((tx) {
-                  if (AppFormatters.yearMonthKey(tx.occurredAt) != ym) {
+                  if (isWeekly &&
+                      summary.periodStart != null &&
+                      summary.periodEnd != null) {
+                    final d = AppFormatters.dateOnly(tx.occurredAt);
+                    if (d.isBefore(summary.periodStart!) ||
+                        d.isAfter(summary.periodEnd!)) {
+                      return false;
+                    }
+                  } else if (AppFormatters.yearMonthKey(tx.occurredAt) != ym) {
                     return false;
                   }
                   if (_typeFilterIndex == 1 &&
@@ -177,40 +205,91 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                             Row(
                               children: [
                                 Expanded(
-                                  child: Text(
-                                    'Remaining Balance',
-                                    style: textTheme.bodyMedium?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
-                                    ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        isWeekly
+                                            ? 'Remaining Weekly Allowance'
+                                            : 'Remaining Balance',
+                                        style: textTheme.bodyMedium?.copyWith(
+                                          color: colorScheme.onSurfaceVariant,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        summary.hasBudgetData
+                                            ? AppFormatters.formatCurrency(
+                                                summary.remainingBalanceCents,
+                                                settings,
+                                              )
+                                            : '—',
+                                        style: textTheme.headlineSmall?.copyWith(
+                                          color:
+                                              summary.remainingBalanceCents < 0
+                                              ? colorScheme.error
+                                              : colorScheme.onSurface,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
-                                Text(
-                                  summary.hasBudgetData
-                                      ? AppFormatters.formatCurrency(
-                                          summary.remainingBalanceCents,
-                                          settings,
-                                        )
-                                      : '—',
-                                  style: textTheme.headlineSmall?.copyWith(
-                                    color: summary.remainingBalanceCents < 0
-                                        ? colorScheme.error
-                                        : colorScheme.onSurface,
+                                if (summary.allowanceFrequency != null)
+                                  NeumorphicFilterPill(
+                                    label: summary.allowanceFrequency!.label,
+                                    isSelected: true,
+                                    showCheckmark: false,
+                                    onTap: null,
                                   ),
-                                ),
                               ],
                             ),
+                            if (summary.periodStart != null &&
+                                summary.periodEnd != null) ...[
+                              const SizedBox(height: AppSpacing.xs),
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      'Period: ${AppFormatters.formatDate(summary.periodStart!, settings)} – ${AppFormatters.formatDate(summary.periodEnd!, settings)}',
+                                      style: textTheme.labelSmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                    ),
+                                  ),
+                                  if (isWeekly) ...[
+                                    NeumorphicFilterPill(
+                                      label: 'Prev',
+                                      showCheckmark: false,
+                                      onTap: () => _stepWeek(-1),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    NeumorphicFilterPill(
+                                      label: 'Next',
+                                      showCheckmark: false,
+                                      onTap: () => _stepWeek(1),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ],
                             if (summary.hasBudgetData) ...[
                               const SizedBox(height: AppSpacing.sm),
                               Row(
                                 mainAxisAlignment:
                                     MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    'Income: ${AppFormatters.formatCurrency(summary.totalIncomeCents, settings)}',
-                                    style: textTheme.bodySmall?.copyWith(
-                                      color: colorScheme.onSurfaceVariant,
+                                  Flexible(
+                                    child: Text(
+                                      'Allowance: ${AppFormatters.formatCurrency(summary.allowanceCents, settings)}',
+                                      style: textTheme.bodySmall?.copyWith(
+                                        color: colorScheme.onSurfaceVariant,
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
                                     ),
                                   ),
+                                  const SizedBox(width: AppSpacing.xs),
                                   Text(
                                     'Expenses: ${AppFormatters.formatCurrency(summary.totalExpensesCents, settings)}',
                                     style: textTheme.bodySmall?.copyWith(
@@ -219,6 +298,15 @@ class _BudgetScreenState extends ConsumerState<BudgetScreen> {
                                   ),
                                 ],
                               ),
+                              if (summary.additionalIncomeCents > 0) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  'Additional Income: ${AppFormatters.formatCurrency(summary.additionalIncomeCents, settings)}',
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: colorScheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              ],
                             ],
                           ],
                         ),

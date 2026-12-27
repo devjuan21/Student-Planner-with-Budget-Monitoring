@@ -11,7 +11,7 @@ class AppDatabase {
   AppDatabase._(this._db);
 
   static const String databaseFileName = 'student_planner.db';
-  static const int currentVersion = 1;
+  static const int currentVersion = 2;
 
   final Database _db;
   Database get raw => _db;
@@ -95,6 +95,9 @@ class AppDatabase {
       CREATE TABLE monthly_budgets (
         year_month TEXT PRIMARY KEY,
         allowance_cents INTEGER NOT NULL DEFAULT 0,
+        allowance_frequency TEXT NOT NULL DEFAULT 'monthly',
+        allowance_start_date_iso TEXT,
+        allowance_notes TEXT,
         spending_limit_cents INTEGER,
         savings_goal_cents INTEGER,
         updated_at_iso TEXT NOT NULL
@@ -150,7 +153,17 @@ class AppDatabase {
     int oldVersion,
     int newVersion,
   ) async {
-    // Future schema migrations go here in strictly ordered version steps.
+    if (oldVersion < 2) {
+      await db.execute(
+        "ALTER TABLE monthly_budgets ADD COLUMN allowance_frequency TEXT NOT NULL DEFAULT 'monthly'",
+      );
+      await db.execute(
+        'ALTER TABLE monthly_budgets ADD COLUMN allowance_start_date_iso TEXT',
+      );
+      await db.execute(
+        'ALTER TABLE monthly_budgets ADD COLUMN allowance_notes TEXT',
+      );
+    }
   }
 
   /// Exports all user data and settings to a versioned JSON backup string.

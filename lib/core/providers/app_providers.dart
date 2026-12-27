@@ -222,11 +222,27 @@ class BudgetState {
   final Map<String, MonthlyBudgetConfig> monthlyConfigs;
   final List<BudgetCategory> customCategories;
 
-  BudgetSummary summaryForMonth(DateTime month) {
+  BudgetSummary summaryForMonth(
+    DateTime month, {
+    int weekStartDay = DateTime.monday,
+  }) {
     return BudgetLogic.calculateMonthSummary(
       yearMonth: AppFormatters.yearMonthKey(month),
       monthlyConfigs: monthlyConfigs,
       transactions: transactions,
+      weekStartDay: weekStartDay,
+    );
+  }
+
+  BudgetSummary summaryForActivePeriod(
+    DateTime referenceDate, {
+    int weekStartDay = DateTime.monday,
+  }) {
+    return BudgetLogic.calculateActivePeriodSummary(
+      referenceDate: referenceDate,
+      monthlyConfigs: monthlyConfigs,
+      transactions: transactions,
+      weekStartDay: weekStartDay,
     );
   }
 

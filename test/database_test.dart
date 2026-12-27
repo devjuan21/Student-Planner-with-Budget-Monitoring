@@ -126,4 +126,209 @@ void main() {
       }
     },
   );
+
+  test(
+    'migrates v1 monthly_budgets to v2 preserving records and persists weekly allowance edits',
+    () async {
+      final tempDir = await Directory.systemTemp.createTemp('sp_mig_test_');
+      final dbPath = p.join(tempDir.path, 'mig_planner.db');
+
+      try {
+        // Create a legacy v1 database with an existing monthly allowance row
+        final legacyDb = await databaseFactoryFfi.openDatabase(
+          dbPath,
+          options: OpenDatabaseOptions(
+            version: 1,
+            onCreate: (db, version) async {
+              await db.execute('''
+                CREATE TABLE monthly_budgets (
+                  year_month TEXT PRIMARY KEY,
+                  allowance_cents INTEGER NOT NULL DEFAULT 0,
+                  spending_limit_cents INTEGER,
+                  savings_goal_cents INTEGER,
+                  updated_at_iso TEXT NOT NULL
+                )
+              ''');
+              await db.execute('''
+                CREATE TABLE budget_transactions (
+                  id TEXT PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  amount_cents INTEGER NOT NULL,
+                  type TEXT NOT NULL,
+                  category TEXT NOT NULL,
+                  source TEXT,
+                  notes TEXT,
+                  occurred_at_iso TEXT NOT NULL,
+                  created_at_iso TEXT NOT NULL
+                )
+              ''');
+              await db.insert('monthly_budgets', {
+                'year_month': '2026-12',
+                'allowance_cents': 120000,
+                'spending_limit_cents': 90000,
+                'savings_goal_cents': null,
+                'updated_at_iso': DateTime(2026, 12, 1).toIso8601String(),
+              });
+              await db.insert('budget_transactions', {
+                'id': 'hist-1',
+                'title': 'Textbooks',
+                'amount_cents': 4500,
+                'type': 'expense',
+                'category': 'Books & Printing',
+                'source': null,
+                'notes': null,
+                'occurred_at_iso': '2026-12-10',
+                'created_at_iso': DateTime(2026, 12, 10).toIso8601String(),
+              });
+            },
+          ),
+        );
+        await legacyDb.close();
+
+        // Open with AppDatabase (v2) to trigger migration
+        final upgraded = await AppDatabase.openWithFactory(
+          databaseFactoryFfi,
+          path: dbPath,
+        );
+        final repo = SqliteBudgetRepository(upgraded);
+        final configs = await repo.fetchAllMonthlyConfigs();
+        expect(configs.length, 1);
+        expect(configs.first.allowanceCents, 120000);
+        expect(configs.first.allowanceFrequency, AllowanceFrequency.monthly);
+        expect((await repo.fetchAll()).length, 1);
+
+        // Edit allowance frequency to weekly without creating duplicates
+        await repo.upsertMonthlyConfig(
+          configs.first.copyWith(
+            allowanceCents: 30000,
+            allowanceFrequency: AllowanceFrequency.weekly,
+            allowanceStartDate: DateTime(2026, 12, 21),
+            allowanceNotes: 'Switched to weekly allowance',
+            updatedAt: DateTime(2026, 12, 27),
+          ),
+        );
+        await upgraded.close();
+
+        // Reopen and verify persistence + no duplicates + intact history
+        final reopened = await AppDatabase.openWithFactory(
+          databaseFactoryFfi,
+          path: dbPath,
+        );
+        final repo2 = SqliteBudgetRepository(reopened);
+        final after = await repo2.fetchAllMonthlyConfigs();
+        expect(after.length, 1);
+        expect(after.first.allowanceCents, 30000);
+        expect(after.first.allowanceFrequency, AllowanceFrequency.weekly);
+        expect(after.first.allowanceStartDate, DateTime(2026, 12, 21));
+        expect(after.first.allowanceNotes, 'Switched to weekly allowance');
+        expect((await repo2.fetchAll()).length, 1);
+        await reopened.close();
+      } finally {
+        if (tempDir.existsSync()) {
+          await tempDir.delete(recursive: true);
+        }
+      }
+    },
+  );
+
+  test('migrates v1 monthly_budgets to v2 preserving records and persists weekly allowance edits', () async {
+    final tempDir = await Directory.systemTemp.createTemp('sp_mig_test_');
+    final dbPath = p.join(tempDir.path, 'mig_planner.db');
+
+    try {
+      // Create a legacy v1 database with an existing monthly allowance row
+      final legacyDb = await databaseFactoryFfi.openDatabase(
+        dbPath,
+        options: OpenDatabaseOptions(
+          version: 1,
+          onCreate: (db, version) async {
+            await db.execute('''
+                CREATE TABLE monthly_budgets (
+                  year_month TEXT PRIMARY KEY,
+                  allowance_cents INTEGER NOT NULL DEFAULT 0,
+                  spending_limit_cents INTEGER,
+                  savings_goal_cents INTEGER,
+                  updated_at_iso TEXT NOT NULL
+                )
+              ''');
+            await db.execute('''
+                CREATE TABLE budget_transactions (
+                  id TEXT PRIMARY KEY,
+                  title TEXT NOT NULL,
+                  amount_cents INTEGER NOT NULL,
+                  type TEXT NOT NULL,
+                  category TEXT NOT NULL,
+                  source TEXT,
+                  notes TEXT,
+                  occurred_at_iso TEXT NOT NULL,
+                  created_at_iso TEXT NOT NULL
+                )
+              ''');
+            await db.insert('monthly_budgets', {
+              'year_month': '2026-12',
+              'allowance_cents': 120000,
+              'spending_limit_cents': 90000,
+              'savings_goal_cents': null,
+              'updated_at_iso': DateTime(2026, 12, 1).toIso8601String(),
+            });
+            await db.insert('budget_transactions', {
+              'id': 'hist-1',
+              'title': 'Textbooks',
+              'amount_cents': 4500,
+              'type': 'expense',
+              'category': 'Books & Printing',
+              'source': null,
+              'notes': null,
+              'occurred_at_iso': '2026-12-10',
+              'created_at_iso': DateTime(2026, 12, 10).toIso8601String(),
+            });
+          },
+        ),
+      );
+      await legacyDb.close();
+
+      // Open with AppDatabase (v2) to trigger migration
+      final upgraded = await AppDatabase.openWithFactory(
+        databaseFactoryFfi,
+        path: dbPath,
+      );
+      final repo = SqliteBudgetRepository(upgraded);
+      final configs = await repo.fetchAllMonthlyConfigs();
+      expect(configs.length, 1);
+      expect(configs.first.allowanceCents, 120000);
+      expect(configs.first.allowanceFrequency, AllowanceFrequency.monthly);
+      expect((await repo.fetchAll()).length, 1);
+
+      // Edit allowance frequency to weekly without creating duplicates
+      await repo.upsertMonthlyConfig(
+        configs.first.copyWith(
+          allowanceCents: 30000,
+          allowanceFrequency: AllowanceFrequency.weekly,
+          allowanceStartDate: DateTime(2026, 12, 21),
+          allowanceNotes: 'Switched to weekly allowance',
+          updatedAt: DateTime(2026, 12, 27),
+        ),
+      );
+      await upgraded.close();
+
+      // Reopen and verify persistence + no duplicates + intact history
+      final reopened = await AppDatabase.openWithFactory(
+        databaseFactoryFfi,
+        path: dbPath,
+      );
+      final repo2 = SqliteBudgetRepository(reopened);
+      final after = await repo2.fetchAllMonthlyConfigs();
+      expect(after.length, 1);
+      expect(after.first.allowanceCents, 30000);
+      expect(after.first.allowanceFrequency, AllowanceFrequency.weekly);
+      expect(after.first.allowanceStartDate, DateTime(2026, 12, 21));
+      expect(after.first.allowanceNotes, 'Switched to weekly allowance');
+      expect((await repo2.fetchAll()).length, 1);
+      await reopened.close();
+    } finally {
+      if (tempDir.existsSync()) {
+        await tempDir.delete(recursive: true);
+      }
+    }
+  });
 }
