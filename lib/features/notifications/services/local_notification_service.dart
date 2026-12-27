@@ -260,7 +260,7 @@ class LocalNotificationService implements NotificationScheduler {
     await initialize();
     await _plugin.show(
       id: notificationIdFor('test_notification'),
-      title: 'Student Planner Reminders Active',
+      title: 'Kheyori Reminders Active',
       body: 'Local notifications are working on this device.',
       notificationDetails: _notificationDetails,
     );

@@ -59,7 +59,7 @@ class SettingsScreen extends ConsumerWidget {
               Text('Appearance', style: textTheme.titleMedium),
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Choose how Student Planner adapts to your device theme.',
+                'Choose how Kheyori adapts to your device theme.',
                 style: textTheme.bodyMedium?.copyWith(
                   color: colorScheme.onSurfaceVariant,
                 ),
@@ -349,7 +349,7 @@ class SettingsScreen extends ConsumerWidget {
               const _AppInfoRow(
                 icon: Icons.apps_rounded,
                 label: 'App Name',
-                value: 'Student Planner & Budget Tracker',
+                value: 'Kheyori',
               ),
               const Divider(height: 16),
               _AppInfoRow(
