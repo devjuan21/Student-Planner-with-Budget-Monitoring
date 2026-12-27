@@ -1,14 +1,30 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:student_planner/core/constants/app_breakpoints.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_buttons.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_paths.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_segmented_track.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
+import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/widgets/responsive_page_container.dart';
 import 'package:student_planner/data/database/database_provider.dart';
 import 'package:student_planner/features/settings/models/app_settings.dart';
+
+/// Retrieves the actual installed app version from the platform package metadata
+/// (synced from pubspec.yaml).
+final appVersionProvider = FutureProvider<String>((ref) async {
+  try {
+    final info = await PackageInfo.fromPlatform();
+    if (info.version.isEmpty) return '—';
+    return info.buildNumber.isNotEmpty
+        ? '${info.version}+${info.buildNumber}'
+        : info.version;
+  } catch (_) {
+    return '—';
+  }
+});
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -23,9 +39,11 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final appVersion = ref.watch(appVersionProvider).value ?? '…';
     final selectedThemeIndex = _modes.indexOf(settings.themeMode);
     final textTheme = Theme.of(context).textTheme;
     final colorScheme = Theme.of(context).colorScheme;
+    final neu = NeumorphicTheme.of(context);
 
     Future<void> save(AppSettings next) =>
         ref.read(settingsProvider.notifier).updateSettings(next);
@@ -287,19 +305,57 @@ class SettingsScreen extends ConsumerWidget {
         ),
         const SizedBox(height: AppSpacing.lg),
 
-        // About
-        const SecondarySurfaceContainer(
-          padding: EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+        // App Info
+        SecondarySurfaceContainer(
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
           child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              ListTile(
-                contentPadding: EdgeInsets.zero,
-                leading: Icon(Icons.info_outline_rounded),
-                title: Text('Student Planner & Budget Tracker'),
-                subtitle: Text('Version 1.0.0 • Local SQLite Storage'),
+              Row(
+                children: [
+                  Icon(
+                    Icons.info_outline_rounded,
+                    size: 20,
+                    color: neu.accentColor,
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text('App Info', style: textTheme.titleMedium),
+                ],
               ),
-              Divider(),
-              ListTile(
+              const SizedBox(height: AppSpacing.sm),
+              const _AppInfoRow(
+                icon: Icons.apps_rounded,
+                label: 'App Name',
+                value: 'Student Planner & Budget Tracker',
+              ),
+              const Divider(height: 16),
+              _AppInfoRow(
+                icon: Icons.tag_rounded,
+                label: 'Version',
+                value: appVersion,
+              ),
+              const Divider(height: 16),
+              _AppInfoRow(
+                icon: Icons.code_rounded,
+                label: 'Developer',
+                value: 'jvee.prz',
+                valueColor: neu.accentColor,
+                emphasizeValue: true,
+              ),
+              const Divider(height: 16),
+              const _AppInfoRow(
+                icon: Icons.storage_outlined,
+                label: 'Storage',
+                value: 'Local SQLite',
+              ),
+              const Divider(height: 16),
+              const _AppInfoRow(
+                icon: Icons.devices_rounded,
+                label: 'Platform',
+                value: 'Android & iOS',
+              ),
+              const Divider(height: 20),
+              const ListTile(
                 contentPadding: EdgeInsets.zero,
                 leading: Icon(Icons.lock_outline_rounded),
                 title: Text('Privacy'),
@@ -393,5 +449,55 @@ class SettingsScreen extends ConsumerWidget {
         const SnackBar(content: Text('All user records cleared.')),
       );
     }
+  }
+}
+
+class _AppInfoRow extends StatelessWidget {
+  const _AppInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+    this.valueColor,
+    this.emphasizeValue = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color? valueColor;
+  final bool emphasizeValue;
+
+  @override
+  Widget build(BuildContext context) {
+    final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Icon(icon, size: 18, color: colorScheme.onSurfaceVariant),
+          const SizedBox(width: AppSpacing.sm),
+          Text(
+            label,
+            style: textTheme.bodyMedium?.copyWith(
+              color: colorScheme.onSurfaceVariant,
+            ),
+          ),
+          const SizedBox(width: AppSpacing.md),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.end,
+              style: textTheme.bodyMedium?.copyWith(
+                color: valueColor ?? colorScheme.onSurface,
+                fontWeight: emphasizeValue ? FontWeight.w700 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
