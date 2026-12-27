@@ -32,7 +32,6 @@ const List<String> defaultExpenseCategories = <String>[
 
 const List<String> defaultIncomeCategories = <String>[
   'Scholarship',
-  'Part-time Job',
   'Family Support',
   'Freelance',
   'Other',
