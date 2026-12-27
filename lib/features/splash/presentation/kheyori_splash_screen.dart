@@ -13,16 +13,10 @@ import 'package:material_ui/material_ui.dart';
 /// - Subtle entrance choreography and a slender dusty-rose loading indicator
 ///   (or an inline retry state if storage initialization fails).
 class KheyoriSplashScreen extends StatefulWidget {
-  const KheyoriSplashScreen({
-    super.key,
-    this.error,
-    this.onRetry,
-    this.onEntranceCompleted,
-  });
+  const KheyoriSplashScreen({super.key, this.error, this.onRetry});
 
   final Object? error;
   final VoidCallback? onRetry;
-  final VoidCallback? onEntranceCompleted;
 
   static const String tagline = 'Plan today. Bloom tomorrow.';
   static const String logoAssetPath = 'assets/splash/kheyori_mark_wordmark.png';
@@ -83,11 +77,7 @@ class _KheyoriSplashScreenState extends State<KheyoriSplashScreen>
       curve: const Interval(0.45, 1.0, curve: Curves.easeOut),
     );
 
-    _entranceController.forward().whenComplete(() {
-      if (mounted) {
-        widget.onEntranceCompleted?.call();
-      }
-    });
+    _entranceController.forward();
   }
 
   @override
@@ -101,11 +91,6 @@ class _KheyoriSplashScreenState extends State<KheyoriSplashScreen>
     final disableAnimations = MediaQuery.disableAnimationsOf(context);
     if (disableAnimations && !_entranceController.isCompleted) {
       _entranceController.value = 1.0;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) {
-          widget.onEntranceCompleted?.call();
-        }
-      });
     }
 
     return Scaffold(

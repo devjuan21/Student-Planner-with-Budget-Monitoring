@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:student_planner/app/app.dart';
@@ -7,11 +5,15 @@ import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/theme/app_theme.dart';
 import 'package:student_planner/data/database/app_database.dart';
 import 'package:student_planner/data/database/database_provider.dart';
+import 'package:student_planner/features/budget/models/budget_transaction.dart';
 import 'package:student_planner/features/budget/repositories/budget_repository.dart';
 import 'package:student_planner/features/notifications/services/local_notification_service.dart';
+import 'package:student_planner/features/schedule/models/schedule_entry.dart';
 import 'package:student_planner/features/schedule/repositories/schedule_repository.dart';
+import 'package:student_planner/features/settings/models/app_settings.dart';
 import 'package:student_planner/features/settings/repositories/settings_repository.dart';
 import 'package:student_planner/features/splash/presentation/kheyori_splash_screen.dart';
+import 'package:student_planner/features/tasks/models/task_item.dart';
 import 'package:student_planner/features/tasks/repositories/task_repository.dart';
 
 void main() {
@@ -19,123 +21,173 @@ void main() {
   runApp(const KheyoriBootstrapApp());
 }
 
-class _InitializedServices {
-  const _InitializedServices({
+class _StartupBundle {
+  const _StartupBundle({
     required this.database,
     required this.notificationService,
+    required this.preload,
   });
 
   final AppDatabase database;
   final LocalNotificationService notificationService;
+  final AppStartupPreload preload;
 }
 
-/// Coordinates native-to-Flutter splash handoff and actual application
-/// initialization (SQLite open + migrations, notification service setup, and
-/// initial settings/records preload) without duplicate work or white flashes.
+/// Single source of truth for application startup:
+/// - Stage 1 (native): solid `#F7E5EB` blush-pink launch window (no logo).
+/// - Stage 2 (Flutter): [KheyoriSplashScreen] displayed once while SQLite,
+///   migrations, notifications, preferences, and initial records load in a
+///   single pass with zero artificial delays.
+/// - Stage 3 (Dashboard): smooth cross-fade into [StudentPlannerApp] with
+///   preloaded data already available on the first frame.
 class KheyoriBootstrapApp extends StatefulWidget {
-  const KheyoriBootstrapApp({super.key});
+  const KheyoriBootstrapApp({super.key, this.startupLoader});
+
+  /// Optional override for widget testing custom startup & failure scenarios.
+  final Future<void> Function()? startupLoader;
 
   @override
   State<KheyoriBootstrapApp> createState() => _KheyoriBootstrapAppState();
 }
 
 class _KheyoriBootstrapAppState extends State<KheyoriBootstrapApp> {
-  final Completer<void> _entranceCompleter = Completer<void>();
-  _InitializedServices? _services;
+  _StartupBundle? _readyBundle;
+  bool _customLoaderDone = false;
   Object? _initError;
-  bool _isInitializing = false;
+  Future<void>? _activeInitFuture;
 
   @override
   void initState() {
     super.initState();
-    // Start actual database & service initialization immediately after the
-    // first splash frame is scheduled so the transition from native #F7E5EB to
-    // the Flutter KheyoriSplashScreen is instantaneous.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        _runInitialization();
-      }
-    });
+    _activeInitFuture = _initializeOnce();
   }
 
-  void _handleEntranceCompleted() {
-    if (!_entranceCompleter.isCompleted) {
-      _entranceCompleter.complete();
+  Future<void> _initializeOnce() async {
+    if (_initError != null) {
+      setState(() => _initError = null);
     }
-  }
 
-  Future<void> _runInitialization() async {
-    if (_isInitializing) return;
-    setState(() {
-      _isInitializing = true;
-      _initError = null;
-    });
-
+    AppDatabase? openedDb;
     try {
-      final database = await AppDatabase.open();
-      final notificationService = LocalNotificationService();
+      if (widget.startupLoader != null) {
+        await widget.startupLoader!();
+        if (!mounted) return;
+        setState(() => _customLoaderDone = true);
+        return;
+      }
 
-      // Run all required application initialization concurrently with the
-      // splash entrance choreography so neither cuts off mid-frame nor delays
-      // beyond actual startup work.
+      final database = await AppDatabase.open();
+      openedDb = database;
+      final notificationService = LocalNotificationService();
+      final settingsRepo = SqliteSettingsRepository(database);
+      final scheduleRepo = SqliteScheduleRepository(database);
+      final taskRepo = SqliteTaskRepository(database);
+      final budgetRepo = SqliteBudgetRepository(database);
+
+      late final AppSettings settings;
+      late final List<ScheduleEntry> schedules;
+      late final List<TaskItem> tasks;
+      late final List<BudgetTransaction> transactions;
+      late final List<MonthlyBudgetConfig> monthlyConfigsList;
+      late final List<BudgetCategory> customCategories;
+
       await Future.wait<void>([
         notificationService.initialize(),
-        SqliteSettingsRepository(database).loadSettings(),
-        SqliteScheduleRepository(database).fetchAll(),
-        SqliteTaskRepository(database).fetchAll(),
-        SqliteBudgetRepository(database).fetchAll(),
-        _entranceCompleter.future,
+        settingsRepo.loadSettings().then((v) => settings = v),
+        scheduleRepo.fetchAll().then((v) => schedules = v),
+        taskRepo.fetchAll().then((v) => tasks = v),
+        budgetRepo.fetchAll().then((v) => transactions = v),
+        budgetRepo.fetchAllMonthlyConfigs().then((v) => monthlyConfigsList = v),
+        budgetRepo.fetchCustomCategories().then((v) => customCategories = v),
       ]);
+
+      final preload = AppStartupPreload(
+        settings: settings,
+        schedules: schedules,
+        tasks: tasks,
+        budgetState: BudgetState(
+          transactions: transactions,
+          monthlyConfigs: <String, MonthlyBudgetConfig>{
+            for (final c in monthlyConfigsList) c.yearMonth: c,
+          },
+          customCategories: customCategories,
+        ),
+      );
 
       if (!mounted) return;
       setState(() {
-        _services = _InitializedServices(
+        _readyBundle = _StartupBundle(
           database: database,
           notificationService: notificationService,
+          preload: preload,
         );
-        _isInitializing = false;
       });
     } catch (error) {
+      await openedDb?.close();
       if (!mounted) return;
       setState(() {
         _initError = error;
-        _isInitializing = false;
+        _activeInitFuture = null;
       });
     }
+  }
+
+  void _retryInitialization() {
+    if (_activeInitFuture != null) return;
+    _activeInitFuture = _initializeOnce();
   }
 
   @override
   Widget build(BuildContext context) {
-    final services = _services;
+    final bundle = _readyBundle;
+
+    final Widget activeChild;
+    if (bundle != null) {
+      activeChild = ProviderScope(
+        key: const ValueKey<String>('kheyori_ready_app'),
+        overrides: [
+          appDatabaseProvider.overrideWithValue(bundle.database),
+          notificationSchedulerProvider.overrideWithValue(
+            bundle.notificationService,
+          ),
+          appStartupPreloadProvider.overrideWithValue(bundle.preload),
+        ],
+        child: const StudentPlannerApp(),
+      );
+    } else if (_customLoaderDone) {
+      activeChild = const SizedBox.shrink(
+        key: ValueKey<String>('kheyori_custom_ready'),
+      );
+    } else {
+      activeChild = MaterialApp(
+        key: const ValueKey<String>('kheyori_bootstrap_splash'),
+        title: 'Kheyori',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.lightTheme,
+        home: KheyoriSplashScreen(
+          key: const ValueKey<String>('kheyori_splash_single_instance'),
+          error: _initError,
+          onRetry: _initError != null ? _retryInitialization : null,
+        ),
+      );
+    }
 
     return Directionality(
       textDirection: TextDirection.ltr,
       child: AnimatedSwitcher(
-        duration: const Duration(milliseconds: 360),
+        duration: const Duration(milliseconds: 280),
         switchInCurve: Curves.easeOutCubic,
         switchOutCurve: Curves.easeInCubic,
-        child: services != null
-            ? ProviderScope(
-                key: const ValueKey<String>('kheyori_ready_app'),
-                overrides: [
-                  appDatabaseProvider.overrideWithValue(services.database),
-                  notificationSchedulerProvider.overrideWithValue(
-                    services.notificationService,
-                  ),
-                ],
-                child: const StudentPlannerApp(),
-              )
-            : MaterialApp(
-                key: const ValueKey<String>('kheyori_bootstrap_splash'),
-                title: 'Kheyori',
-                debugShowCheckedModeBanner: false,
-                theme: AppTheme.lightTheme,
-                home: KheyoriSplashScreen(
-                  error: _initError,
-                  onRetry: _initError != null ? _runInitialization : null,
-                  onEntranceCompleted: _handleEntranceCompleted,
-                ),
-              ),
+        layoutBuilder: (currentChild, previousChildren) {
+          // Layer the incoming ready app underneath any outgoing splash frame
+          // so there is never a blank or transparent gap during cross-fade.
+          return Stack(
+            alignment: Alignment.topLeft,
+            fit: StackFit.expand,
+            children: <Widget>[?currentChild, ...previousChildren],
+          );
+        },
+        child: activeChild,
       ),
     );
   }

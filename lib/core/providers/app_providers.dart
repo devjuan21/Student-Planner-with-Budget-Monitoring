@@ -43,13 +43,40 @@ final settingsRepositoryProvider = Provider<SettingsRepository>(
   (ref) => SqliteSettingsRepository(ref.watch(appDatabaseProvider)),
 );
 
+/// Single-pass startup data bundle preloaded while the branded splash screen
+/// is visible so providers mount with immediate data and never double-query
+/// SQLite during launch.
+@immutable
+class AppStartupPreload {
+  const AppStartupPreload({
+    required this.settings,
+    required this.schedules,
+    required this.tasks,
+    required this.budgetState,
+  });
+
+  final AppSettings settings;
+  final List<ScheduleEntry> schedules;
+  final List<TaskItem> tasks;
+  final BudgetState budgetState;
+}
+
+final appStartupPreloadProvider = Provider<AppStartupPreload?>((ref) => null);
+
 // ---------------------------------------------------------------------------
 // Settings State
 // ---------------------------------------------------------------------------
 
 class SettingsNotifier extends AsyncNotifier<AppSettings> {
+  bool _consumedPreload = false;
+
   @override
   Future<AppSettings> build() async {
+    final preload = ref.read(appStartupPreloadProvider);
+    if (!_consumedPreload && preload != null) {
+      _consumedPreload = true;
+      return preload.settings;
+    }
     return ref.watch(settingsRepositoryProvider).loadSettings();
   }
 
@@ -86,8 +113,15 @@ final settingsProvider = AsyncNotifierProvider<SettingsNotifier, AppSettings>(
 // ---------------------------------------------------------------------------
 
 class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
+  bool _consumedPreload = false;
+
   @override
   Future<List<ScheduleEntry>> build() async {
+    final preload = ref.read(appStartupPreloadProvider);
+    if (!_consumedPreload && preload != null) {
+      _consumedPreload = true;
+      return preload.schedules;
+    }
     return ref.watch(scheduleRepositoryProvider).fetchAll();
   }
 
@@ -162,8 +196,15 @@ final schedulesProvider =
 // ---------------------------------------------------------------------------
 
 class TasksNotifier extends AsyncNotifier<List<TaskItem>> {
+  bool _consumedPreload = false;
+
   @override
   Future<List<TaskItem>> build() async {
+    final preload = ref.read(appStartupPreloadProvider);
+    if (!_consumedPreload && preload != null) {
+      _consumedPreload = true;
+      return preload.tasks;
+    }
     return ref.watch(taskRepositoryProvider).fetchAll();
   }
 
@@ -258,8 +299,15 @@ class BudgetState {
 }
 
 class BudgetNotifier extends AsyncNotifier<BudgetState> {
+  bool _consumedPreload = false;
+
   @override
   Future<BudgetState> build() async {
+    final preload = ref.read(appStartupPreloadProvider);
+    if (!_consumedPreload && preload != null) {
+      _consumedPreload = true;
+      return preload.budgetState;
+    }
     return _loadAll();
   }
 
