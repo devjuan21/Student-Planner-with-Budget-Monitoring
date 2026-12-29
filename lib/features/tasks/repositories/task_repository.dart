@@ -10,6 +10,13 @@ abstract interface class TaskRepository implements BaseRepository<TaskItem> {
   Future<List<TaskItem>> fetchOpenForStartup();
   Future<void> upsert(TaskItem task);
   Future<void> deleteById(String id);
+
+  /// Updates tasks associated with [oldSubject] (case/whitespace-insensitive)
+  /// to [newSubject] when a Class schedule's subject is renamed.
+  Future<void> renameSubject({
+    required String oldSubject,
+    required String newSubject,
+  });
 }
 
 class SqliteTaskRepository implements TaskRepository {
@@ -48,5 +55,17 @@ class SqliteTaskRepository implements TaskRepository {
   @override
   Future<void> deleteById(String id) async {
     await _database.raw.delete('tasks', where: 'id = ?', whereArgs: [id]);
+  }
+
+  @override
+  Future<void> renameSubject({
+    required String oldSubject,
+    required String newSubject,
+  }) async {
+    await _database.raw.rawUpdate(
+      'UPDATE tasks SET subject = ? '
+      'WHERE subject IS NOT NULL AND LOWER(TRIM(subject)) = LOWER(TRIM(?))',
+      <Object?>[newSubject, oldSubject],
+    );
   }
 }

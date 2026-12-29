@@ -73,6 +73,12 @@ class _CountingTaskRepo implements TaskRepository {
 
   @override
   Future<void> upsert(TaskItem item) async {}
+
+  @override
+  Future<void> renameSubject({
+    required String oldSubject,
+    required String newSubject,
+  }) async {}
 }
 
 class _CountingBudgetRepo implements BudgetRepository {

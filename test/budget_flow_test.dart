@@ -47,6 +47,11 @@ class _MemTaskRepo implements TaskRepository {
   @override
   Future<void> deleteById(String id) async =>
       _items.removeWhere((x) => x.id == id);
+  @override
+  Future<void> renameSubject({
+    required String oldSubject,
+    required String newSubject,
+  }) async {}
 }
 
 class _MemBudgetRepo implements BudgetRepository {

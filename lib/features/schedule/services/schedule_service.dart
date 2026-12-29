@@ -25,8 +25,67 @@ class ScheduleOccurrence {
   );
 }
 
-/// Pure domain logic for schedule expansion, conflict detection, and queries.
+/// Pure domain logic for schedule expansion, conflict detection, and Class
+/// subject normalization/deduplication.
 abstract final class ScheduleLogic {
+  static final RegExp _multiSpaceRegex = RegExp(r'\s+');
+
+  /// Trims leading/trailing whitespace and collapses internal runs of
+  /// whitespace into single spaces. Returns `null` when empty.
+  static String? normalizeSubject(String? raw) {
+    if (raw == null) return null;
+    final collapsed = raw.trim().replaceAll(_multiSpaceRegex, ' ');
+    return collapsed.isEmpty ? null : collapsed;
+  }
+
+  /// Case- and whitespace-insensitive comparison key for subject deduplication.
+  static String? canonicalSubjectKey(String? raw) {
+    final normalized = normalizeSubject(raw);
+    return normalized?.toLowerCase();
+  }
+
+  /// Extracts unique, sorted subject names exclusively from schedules whose
+  /// category is [ScheduleCategory.classSession].
+  ///
+  /// Deduplicates subjects differing only in capitalization or whitespace.
+  static List<String> extractUniqueClassSubjects(List<ScheduleEntry> entries) {
+    final canonicalToDisplay = <String, String>{};
+    for (final entry in entries) {
+      if (entry.category != ScheduleCategory.classSession) continue;
+      final normalized = normalizeSubject(entry.subject);
+      if (normalized == null) continue;
+      final key = normalized.toLowerCase();
+      canonicalToDisplay.putIfAbsent(key, () => normalized);
+    }
+
+    final result = canonicalToDisplay.values.toList(growable: false);
+    final sorted = List<String>.of(result)
+      ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+    return sorted;
+  }
+
+  /// Resolves a candidate subject against [existingClassSubjects] so creating
+  /// another class for an existing subject reuses the canonical display name
+  /// rather than creating case variants (unless intentionally renaming).
+  static String? resolveCanonicalSubject(
+    String? raw, {
+    required Iterable<String> existingClassSubjects,
+    bool preferExistingCasing = true,
+  }) {
+    final normalized = normalizeSubject(raw);
+    if (normalized == null) return null;
+    if (!preferExistingCasing) return normalized;
+
+    final key = normalized.toLowerCase();
+    for (final existing in existingClassSubjects) {
+      final cleanExisting = normalizeSubject(existing);
+      if (cleanExisting != null && cleanExisting.toLowerCase() == key) {
+        return cleanExisting;
+      }
+    }
+    return normalized;
+  }
+
   /// Returns all occurrences falling on [date], sorted by start time.
   static List<ScheduleOccurrence> occurrencesForDate(
     List<ScheduleEntry> entries,

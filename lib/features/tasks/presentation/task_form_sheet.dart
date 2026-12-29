@@ -7,6 +7,9 @@ import 'package:student_planner/core/neumorphic/neumorphic_surface_system.dart';
 import 'package:student_planner/core/neumorphic/neumorphic_tokens.dart';
 import 'package:student_planner/core/providers/app_providers.dart';
 import 'package:student_planner/core/utils/app_formatters.dart';
+import 'package:student_planner/features/schedule/models/schedule_entry.dart';
+import 'package:student_planner/features/schedule/presentation/schedule_form_sheet.dart';
+import 'package:student_planner/features/schedule/services/schedule_service.dart';
 import 'package:student_planner/features/settings/models/app_settings.dart';
 import 'package:student_planner/features/tasks/models/task_item.dart';
 import 'package:uuid/uuid.dart';
@@ -72,7 +75,21 @@ Future<void> showTaskDetailSheet(
           ),
           if (task.subject != null && task.subject!.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xs),
-            Text('Subject: ${task.subject}'),
+            Row(
+              children: [
+                Icon(Icons.school_outlined, size: 16, color: neu.accentColor),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    'Subject: ${task.subject}',
+                    style: textTheme.bodyMedium?.copyWith(
+                      color: neu.accentColor,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ],
           if (task.dueDate != null) ...[
             const SizedBox(height: AppSpacing.xs),
@@ -172,9 +189,9 @@ class _TaskFormSheet extends ConsumerStatefulWidget {
 class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _titleCtrl;
-  late final TextEditingController _subjectCtrl;
   late final TextEditingController _descCtrl;
 
+  String? _selectedSubject;
   DateTime? _dueDate;
   int? _dueMinutes;
   late TaskPriority _priority;
@@ -191,8 +208,8 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
     final defaultSettings =
         ref.read(settingsProvider).value ?? const AppSettings();
     _titleCtrl = TextEditingController(text: t?.title ?? '');
-    _subjectCtrl = TextEditingController(text: t?.subject ?? '');
     _descCtrl = TextEditingController(text: t?.description ?? '');
+    _selectedSubject = ScheduleLogic.normalizeSubject(t?.subject);
     _dueDate = t?.dueDate ?? widget.initialDueDate;
     _dueMinutes = t?.dueMinutes;
     _priority = t?.priority ?? TaskPriority.medium;
@@ -207,9 +224,47 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
   @override
   void dispose() {
     _titleCtrl.dispose();
-    _subjectCtrl.dispose();
     _descCtrl.dispose();
     super.dispose();
+  }
+
+  /// Opens the Schedule creation sheet pre-selected on `Class` and
+  /// automatically selects any newly created Class subject upon return.
+  Future<void> _openCreateClassSchedule() async {
+    final beforeKeys = ref
+        .read(classSubjectsProvider)
+        .map((s) => s.toLowerCase())
+        .toSet();
+    await showScheduleFormSheet(
+      context,
+      initialCategory: ScheduleCategory.classSession,
+    );
+    if (!mounted) return;
+    final updatedSubjects = ref.read(classSubjectsProvider);
+    final newlyCreated = updatedSubjects
+        .where((s) => !beforeKeys.contains(s.toLowerCase()))
+        .toList(growable: false);
+    if (newlyCreated.isNotEmpty) {
+      setState(() => _selectedSubject = newlyCreated.first);
+    } else if (_selectedSubject == null && updatedSubjects.length == 1) {
+      setState(() => _selectedSubject = updatedSubjects.first);
+    }
+  }
+
+  /// Aligns [_selectedSubject] with active [classSubjects] case-insensitively,
+  /// while preserving historical subjects from deleted Class schedules so
+  /// editing an older task never loses or invalidates its saved subject.
+  (String?, bool) _resolveSelectedSubject(List<String> classSubjects) {
+    final current = ScheduleLogic.normalizeSubject(_selectedSubject);
+    if (current == null) return (null, false);
+
+    final key = current.toLowerCase();
+    for (final s in classSubjects) {
+      if (s.toLowerCase() == key) {
+        return (s, false);
+      }
+    }
+    return (current, true);
   }
 
   Future<void> _pickDueDate() async {
@@ -238,19 +293,18 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
     }
   }
 
-  Future<void> _submit() async {
+  Future<void> _submit(List<String> classSubjects) async {
     if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _isSaving = true);
     try {
+      final (resolvedSubject, _) = _resolveSelectedSubject(classSubjects);
       final now = DateTime.now();
       final item = TaskItem(
         id: widget.existing?.id ?? _uuid.v4(),
         title: _titleCtrl.text.trim(),
-        subject: _subjectCtrl.text.trim().isEmpty
-            ? null
-            : _subjectCtrl.text.trim(),
+        subject: resolvedSubject,
         description: _descCtrl.text.trim().isEmpty
             ? null
             : _descCtrl.text.trim(),
@@ -280,10 +334,125 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
     }
   }
 
+  Widget _buildSubjectSelector({
+    required BuildContext context,
+    required List<String> classSubjects,
+    required String? resolvedSubject,
+    required bool isHistoricalSubject,
+    required TextTheme textTheme,
+    required ColorScheme colorScheme,
+    required NeumorphicTheme neu,
+  }) {
+    // Helpful empty state when no Class schedules exist and no historical
+    // subject is attached to the task being edited.
+    if (classSubjects.isEmpty && !isHistoricalSubject) {
+      return SecondarySurfaceContainer(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.school_outlined, size: 18, color: neu.accentColor),
+                const SizedBox(width: AppSpacing.xs),
+                Expanded(
+                  child: Text(
+                    'No class subjects yet',
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              'Add a Class schedule first to select subjects automatically when creating tasks.',
+              style: textTheme.bodySmall?.copyWith(
+                color: colorScheme.onSurfaceVariant,
+              ),
+            ),
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicPillButton(
+              label: 'Create Class Schedule',
+              icon: Icons.add_rounded,
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              onPressed: _openCreateClassSchedule,
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        NeumorphicFieldBox(
+          child: DropdownButtonFormField<String?>(
+            key: ValueKey<String?>(
+              'subject_${resolvedSubject}_${classSubjects.join('|')}',
+            ),
+            initialValue: resolvedSubject,
+            isExpanded: true,
+            dropdownColor: neu.surfaceColor,
+            borderRadius: BorderRadius.circular(
+              NeumorphicSizes.secondaryRadius,
+            ),
+            icon: Icon(
+              Icons.keyboard_arrow_down_rounded,
+              color: neu.accentColor,
+            ),
+            decoration: const InputDecoration(labelText: 'Subject'),
+            items: <DropdownMenuItem<String?>>[
+              DropdownMenuItem<String?>(
+                value: null,
+                child: Text(
+                  'None (General Task)',
+                  style: textTheme.bodyMedium?.copyWith(
+                    color: colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              if (isHistoricalSubject && resolvedSubject != null)
+                DropdownMenuItem<String?>(
+                  value: resolvedSubject,
+                  child: Text(
+                    '$resolvedSubject (Saved subject)',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              for (final subject in classSubjects)
+                DropdownMenuItem<String?>(
+                  value: subject,
+                  child: Text(subject, overflow: TextOverflow.ellipsis),
+                ),
+            ],
+            onChanged: (value) => setState(() => _selectedSubject = value),
+          ),
+        ),
+        if (classSubjects.isEmpty && isHistoricalSubject) ...[
+          const SizedBox(height: AppSpacing.xs),
+          NeumorphicPillButton(
+            label: 'Create Class Schedule',
+            icon: Icons.add_rounded,
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            onPressed: _openCreateClassSchedule,
+          ),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final classSubjects = ref.watch(classSubjectsProvider);
+    final (resolvedSubject, isHistoricalSubject) = _resolveSelectedSubject(
+      classSubjects,
+    );
     final textTheme = Theme.of(context).textTheme;
+    final colorScheme = Theme.of(context).colorScheme;
+    final neu = NeumorphicTheme.of(context);
 
     return NeumorphicSheetWrapper(
       child: Form(
@@ -306,13 +475,14 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            NeumorphicFieldBox(
-              child: TextFormField(
-                controller: _subjectCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Subject / Category',
-                ),
-              ),
+            _buildSubjectSelector(
+              context: context,
+              classSubjects: classSubjects,
+              resolvedSubject: resolvedSubject,
+              isHistoricalSubject: isHistoricalSubject,
+              textTheme: textTheme,
+              colorScheme: colorScheme,
+              neu: neu,
             ),
             const SizedBox(height: AppSpacing.sm),
             NeumorphicFieldBox(
@@ -357,6 +527,14 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
                     child: DropdownButtonFormField<TaskPriority>(
                       initialValue: _priority,
                       isExpanded: true,
+                      dropdownColor: neu.surfaceColor,
+                      borderRadius: BorderRadius.circular(
+                        NeumorphicSizes.secondaryRadius,
+                      ),
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: neu.accentColor,
+                      ),
                       decoration: const InputDecoration(labelText: 'Priority'),
                       items: [
                         for (final p in TaskPriority.values)
@@ -374,6 +552,14 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
                     child: DropdownButtonFormField<TaskStatus>(
                       initialValue: _status,
                       isExpanded: true,
+                      dropdownColor: neu.surfaceColor,
+                      borderRadius: BorderRadius.circular(
+                        NeumorphicSizes.secondaryRadius,
+                      ),
+                      icon: Icon(
+                        Icons.keyboard_arrow_down_rounded,
+                        color: neu.accentColor,
+                      ),
                       decoration: const InputDecoration(labelText: 'Status'),
                       items: [
                         for (final s in TaskStatus.values)
@@ -394,6 +580,14 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
                     ? _reminderMinutes
                     : null,
                 isExpanded: true,
+                dropdownColor: neu.surfaceColor,
+                borderRadius: BorderRadius.circular(
+                  NeumorphicSizes.secondaryRadius,
+                ),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: neu.accentColor,
+                ),
                 decoration: const InputDecoration(labelText: 'Reminder'),
                 items: const [
                   DropdownMenuItem<int?>(value: null, child: Text('None')),
@@ -419,7 +613,7 @@ class _TaskFormSheetState extends ConsumerState<_TaskFormSheet> {
             ),
             const SizedBox(height: AppSpacing.lg),
             FilledButton(
-              onPressed: _isSaving ? null : _submit,
+              onPressed: _isSaving ? null : () => _submit(classSubjects),
               child: Text(_isSaving ? 'Saving...' : 'Save Task'),
             ),
           ],

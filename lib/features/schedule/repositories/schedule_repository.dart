@@ -35,7 +35,8 @@ class SqliteScheduleRepository implements ScheduleRepository {
     final rows = await _database.raw.query(
       'schedules',
       where:
-          "(recurrence != 'none' AND (recurrence_until_iso IS NULL OR recurrence_until_iso >= ?)) "
+          "category = 'classSession' "
+          "OR (recurrence != 'none' AND (recurrence_until_iso IS NULL OR recurrence_until_iso >= ?)) "
           'OR date_iso >= ?',
       whereArgs: <Object?>[todayIso, todayIso],
       orderBy: 'date_iso ASC, start_minutes ASC',

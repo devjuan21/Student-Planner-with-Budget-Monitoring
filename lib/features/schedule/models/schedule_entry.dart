@@ -35,6 +35,7 @@ class ScheduleEntry {
     required this.category,
     required this.recurrence,
     required this.createdAt,
+    this.subject,
     this.description,
     this.instructor,
     this.location,
@@ -46,6 +47,11 @@ class ScheduleEntry {
 
   final String id;
   final String title;
+
+  /// Dedicated academic subject name when [category] is
+  /// [ScheduleCategory.classSession]; `null` for non-Class schedule types.
+  final String? subject;
+
   final String? description;
   final String? instructor;
   final String? location;
@@ -95,6 +101,8 @@ class ScheduleEntry {
   ScheduleEntry copyWith({
     String? id,
     String? title,
+    String? subject,
+    bool clearSubject = false,
     String? description,
     bool clearDescription = false,
     String? instructor,
@@ -117,6 +125,7 @@ class ScheduleEntry {
     return ScheduleEntry(
       id: id ?? this.id,
       title: title ?? this.title,
+      subject: clearSubject ? null : (subject ?? this.subject),
       description: clearDescription ? null : (description ?? this.description),
       instructor: clearInstructor ? null : (instructor ?? this.instructor),
       location: clearLocation ? null : (location ?? this.location),
@@ -141,6 +150,7 @@ class ScheduleEntry {
     return <String, Object?>{
       'id': id,
       'title': title,
+      'subject': category == ScheduleCategory.classSession ? subject : null,
       'description': description,
       'instructor': instructor,
       'location': location,
@@ -177,19 +187,28 @@ class ScheduleEntry {
               .where((s) => s.isNotEmpty)
               .toList(growable: false);
 
+    final category = ScheduleCategory.values.firstWhere(
+      (c) => c.name == (map['category'] as String?),
+      orElse: () => ScheduleCategory.classSession,
+    );
+    final rawSubject = (map['subject'] as String?)?.trim();
+
     return ScheduleEntry(
       id: map['id']! as String,
       title: map['title']! as String,
+      subject:
+          category == ScheduleCategory.classSession &&
+              rawSubject != null &&
+              rawSubject.isNotEmpty
+          ? rawSubject
+          : null,
       description: map['description'] as String?,
       instructor: map['instructor'] as String?,
       location: map['location'] as String?,
       date: AppFormatters.parseIsoDate(map['date_iso']! as String),
       startMinutes: map['start_minutes']! as int,
       endMinutes: map['end_minutes']! as int,
-      category: ScheduleCategory.values.firstWhere(
-        (c) => c.name == (map['category'] as String?),
-        orElse: () => ScheduleCategory.classSession,
-      ),
+      category: category,
       recurrence: ScheduleRecurrence.values.firstWhere(
         (r) => r.name == (map['recurrence'] as String?),
         orElse: () => ScheduleRecurrence.none,

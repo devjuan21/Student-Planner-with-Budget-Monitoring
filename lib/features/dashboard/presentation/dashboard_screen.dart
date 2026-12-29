@@ -568,11 +568,19 @@ class _SearchResultsPanel extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final matchingSchedules = schedules
-        .where((s) => (s.title as String).toLowerCase().contains(query))
+        .where(
+          (s) =>
+              (s.title as String).toLowerCase().contains(query) ||
+              ((s.subject as String?) ?? '').toLowerCase().contains(query),
+        )
         .take(3)
         .toList();
     final matchingTasks = tasks
-        .where((t) => (t.title as String).toLowerCase().contains(query))
+        .where(
+          (t) =>
+              (t.title as String).toLowerCase().contains(query) ||
+              ((t.subject as String?) ?? '').toLowerCase().contains(query),
+        )
         .take(3)
         .toList();
     final matchingTx = transactions

@@ -15,7 +15,7 @@ class AppDatabase {
   AppDatabase._(this._db, {this.isDefaultInstance = false});
 
   static const String databaseFileName = 'student_planner.db';
-  static const int currentVersion = 3;
+  static const int currentVersion = 4;
 
   static AppDatabase? _defaultInstance;
   static Future<AppDatabase>? _defaultOpeningFuture;
@@ -126,11 +126,12 @@ class AppDatabase {
     final batch = _db.batch();
     // 0: app_settings (PRIMARY KEY lookup)
     batch.query('app_settings', where: 'id = ?', whereArgs: [1], limit: 1);
-    // 1: active & today schedules (idx_schedules_recurrence_date)
+    // 1: active, today, & all Class schedules (for immediate subject dropdown)
     batch.query(
       'schedules',
       where:
-          "(recurrence != 'none' AND (recurrence_until_iso IS NULL OR recurrence_until_iso >= ?)) "
+          "category = 'classSession' "
+          "OR (recurrence != 'none' AND (recurrence_until_iso IS NULL OR recurrence_until_iso >= ?)) "
           'OR date_iso >= ?',
       whereArgs: <Object?>[todayIso, todayIso],
       orderBy: 'date_iso ASC, start_minutes ASC',
@@ -167,6 +168,7 @@ class AppDatabase {
       CREATE TABLE schedules (
         id TEXT PRIMARY KEY,
         title TEXT NOT NULL,
+        subject TEXT,
         description TEXT,
         instructor TEXT,
         location TEXT,
@@ -280,6 +282,32 @@ class AppDatabase {
     if (oldVersion < 3) {
       await _createPerformanceIndexes(db);
     }
+    if (oldVersion < 4) {
+      await _migrateSchedulesSubjectColumn(db);
+      await _createPerformanceIndexes(db);
+    }
+  }
+
+  static Future<void> _migrateSchedulesSubjectColumn(Database db) async {
+    final tables = (await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'schedules'",
+    ));
+    if (tables.isEmpty) return;
+
+    final columns = (await db.rawQuery('PRAGMA table_info(schedules)'))
+        .map((r) => r['name'] as String?)
+        .whereType<String>()
+        .toSet();
+
+    if (!columns.contains('subject')) {
+      await db.execute('ALTER TABLE schedules ADD COLUMN subject TEXT');
+      // Backfill existing Class schedules created prior to v4 so their titles
+      // remain available as selectable Class subjects without data loss.
+      await db.execute(
+        'UPDATE schedules SET subject = TRIM(title) '
+        "WHERE category = 'classSession' AND (subject IS NULL OR TRIM(subject) = '')",
+      );
+    }
   }
 
   /// Creates composite indexes matching startup and dashboard query patterns.
@@ -296,6 +324,10 @@ class AppDatabase {
       await db.execute(
         'CREATE INDEX IF NOT EXISTS idx_schedules_recurrence_date '
         'ON schedules(recurrence, date_iso, start_minutes)',
+      );
+      await db.execute(
+        'CREATE INDEX IF NOT EXISTS idx_schedules_category_subject '
+        'ON schedules(category, subject)',
       );
     }
     if (existingTables.contains('tasks')) {

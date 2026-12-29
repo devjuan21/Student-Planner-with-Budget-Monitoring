@@ -54,9 +54,12 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
           }
           if (q.isNotEmpty) {
             final matchTitle = e.title.toLowerCase().contains(q);
+            final matchSub = (e.subject ?? '').toLowerCase().contains(q);
             final matchLoc = (e.location ?? '').toLowerCase().contains(q);
             final matchInst = (e.instructor ?? '').toLowerCase().contains(q);
-            if (!matchTitle && !matchLoc && !matchInst) return false;
+            if (!matchTitle && !matchSub && !matchLoc && !matchInst) {
+              return false;
+            }
           }
           return true;
         })
@@ -360,6 +363,21 @@ class _ScheduleOccurrenceTile extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  if (entry.subject != null &&
+                      entry.subject!.isNotEmpty &&
+                      entry.subject!.toLowerCase() !=
+                          entry.title.toLowerCase()) ...[
+                    const SizedBox(height: 1),
+                    Text(
+                      entry.subject!,
+                      style: textTheme.labelSmall?.copyWith(
+                        color: neu.accentColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                   const SizedBox(height: 2),
                   Text(
                     AppFormatters.formatTimeRange(

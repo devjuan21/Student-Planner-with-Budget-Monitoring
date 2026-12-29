@@ -9,6 +9,7 @@ import 'package:student_planner/features/budget/services/budget_service.dart';
 import 'package:student_planner/features/notifications/services/local_notification_service.dart';
 import 'package:student_planner/features/schedule/models/schedule_entry.dart';
 import 'package:student_planner/features/schedule/repositories/schedule_repository.dart';
+import 'package:student_planner/features/schedule/services/schedule_service.dart';
 import 'package:student_planner/features/settings/models/app_settings.dart';
 import 'package:student_planner/features/settings/repositories/settings_repository.dart';
 import 'package:student_planner/features/settings/services/backup_service.dart';
@@ -163,7 +164,82 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
   Future<void> saveSchedule(ScheduleEntry entry) async {
     _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
-    await repo.upsert(entry);
+    final existingAll = await repo.fetchAll();
+
+    ScheduleEntry? previous;
+    for (final s in existingAll) {
+      if (s.id == entry.id) {
+        previous = s;
+        break;
+      }
+    }
+
+    final otherClassEntries = existingAll
+        .where(
+          (s) =>
+              s.id != entry.id && s.category == ScheduleCategory.classSession,
+        )
+        .toList(growable: false);
+    final otherSubjects = otherClassEntries
+        .map((s) => s.subject)
+        .whereType<String>();
+
+    final ScheduleEntry normalizedEntry;
+    if (entry.category != ScheduleCategory.classSession) {
+      normalizedEntry = entry.copyWith(clearSubject: true);
+    } else {
+      final isRenamingExistingClass =
+          previous != null &&
+          previous.category == ScheduleCategory.classSession;
+      final resolvedSubject = ScheduleLogic.resolveCanonicalSubject(
+        entry.subject,
+        existingClassSubjects: otherSubjects,
+        preferExistingCasing: !isRenamingExistingClass,
+      );
+      normalizedEntry = entry.copyWith(
+        subject: resolvedSubject,
+        clearSubject: resolvedSubject == null,
+      );
+
+      // Dynamic update: when editing an existing Class schedule's subject,
+      // propagate the rename to sibling Class entries of that subject (if only
+      // casing changed) and to existing Tasks referencing the old subject name.
+      if (isRenamingExistingClass) {
+        final oldSubject = ScheduleLogic.normalizeSubject(previous.subject);
+        if (oldSubject != null &&
+            resolvedSubject != null &&
+            oldSubject != resolvedSubject) {
+          final oldKey = oldSubject.toLowerCase();
+          final newKey = resolvedSubject.toLowerCase();
+
+          if (oldKey == newKey) {
+            for (final sibling in otherClassEntries) {
+              if (ScheduleLogic.canonicalSubjectKey(sibling.subject) ==
+                  oldKey) {
+                await repo.upsert(sibling.copyWith(subject: resolvedSubject));
+              }
+            }
+          }
+
+          final anotherClassStillUsesOld =
+              oldKey != newKey &&
+              otherClassEntries.any(
+                (s) => ScheduleLogic.canonicalSubjectKey(s.subject) == oldKey,
+              );
+          if (!anotherClassStillUsesOld) {
+            await ref
+                .read(taskRepositoryProvider)
+                .renameSubject(
+                  oldSubject: oldSubject,
+                  newSubject: resolvedSubject,
+                );
+            await ref.read(tasksProvider.notifier).reload();
+          }
+        }
+      }
+    }
+
+    await repo.upsert(normalizedEntry);
     final updated = await repo.fetchAll();
     _fullHistoryLoaded = true;
     state = AsyncData(updated);
@@ -171,7 +247,7 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
     final settings = ref.read(settingsProvider).value ?? const AppSettings();
     await ref
         .read(notificationSchedulerProvider)
-        .scheduleForScheduleEntry(entry, settings);
+        .scheduleForScheduleEntry(normalizedEntry, settings);
   }
 
   /// Edits a single occurrence of a recurring schedule by excluding
@@ -185,8 +261,21 @@ class SchedulesNotifier extends AsyncNotifier<List<ScheduleEntry>> {
     _mutationEpoch++;
     final repo = ref.read(scheduleRepositoryProvider);
     await repo.excludeOccurrence(series, occurrenceDate);
+    final existingSubjects = (state.value ?? const <ScheduleEntry>[])
+        .where((s) => s.category == ScheduleCategory.classSession)
+        .map((s) => s.subject)
+        .whereType<String>();
+    final resolvedSubject =
+        singleOverride.category == ScheduleCategory.classSession
+        ? ScheduleLogic.resolveCanonicalSubject(
+            singleOverride.subject,
+            existingClassSubjects: existingSubjects,
+          )
+        : null;
     final standalone = singleOverride.copyWith(
       id: _uuid.v4(),
+      subject: resolvedSubject,
+      clearSubject: resolvedSubject == null,
       date: AppFormatters.dateOnly(occurrenceDate),
       recurrence: ScheduleRecurrence.none,
       recurrenceDays: const <int>[],
@@ -239,6 +328,14 @@ final schedulesProvider =
     AsyncNotifierProvider<SchedulesNotifier, List<ScheduleEntry>>(
       SchedulesNotifier.new,
     );
+
+/// Reactive, deduplicated, alphabetically sorted list of unique subject names
+/// derived exclusively from `Class` ([ScheduleCategory.classSession]) schedules.
+final classSubjectsProvider = Provider<List<String>>((ref) {
+  final schedules =
+      ref.watch(schedulesProvider).value ?? const <ScheduleEntry>[];
+  return ScheduleLogic.extractUniqueClassSubjects(schedules);
+});
 
 // ---------------------------------------------------------------------------
 // Tasks State

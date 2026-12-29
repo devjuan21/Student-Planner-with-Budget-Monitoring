@@ -20,6 +20,7 @@ Future<void> showScheduleFormSheet(
   ScheduleEntry? existing,
   DateTime? initialDate,
   DateTime? singleOccurrenceDate,
+  ScheduleCategory? initialCategory,
 }) {
   return showModalBottomSheet<void>(
     context: context,
@@ -30,6 +31,7 @@ Future<void> showScheduleFormSheet(
       existing: existing,
       initialDate: initialDate,
       singleOccurrenceDate: singleOccurrenceDate,
+      initialCategory: initialCategory,
     ),
   );
 }
@@ -80,6 +82,26 @@ Future<void> showScheduleDetailSheet(
                 ),
               ],
             ),
+            if (entry.category == ScheduleCategory.classSession &&
+                entry.subject != null &&
+                entry.subject!.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Row(
+                children: [
+                  Icon(Icons.school_outlined, size: 16, color: neu.accentColor),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Subject: ${entry.subject}',
+                      style: textTheme.bodyMedium?.copyWith(
+                        color: neu.accentColor,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
             const SizedBox(height: AppSpacing.sm),
             Text(
               '${AppFormatters.formatDate(occurrence.occurrenceDate, settings)} • '
@@ -230,11 +252,13 @@ class _ScheduleFormSheet extends ConsumerStatefulWidget {
     this.existing,
     this.initialDate,
     this.singleOccurrenceDate,
+    this.initialCategory,
   });
 
   final ScheduleEntry? existing;
   final DateTime? initialDate;
   final DateTime? singleOccurrenceDate;
+  final ScheduleCategory? initialCategory;
 
   @override
   ConsumerState<_ScheduleFormSheet> createState() => _ScheduleFormSheetState();
@@ -242,6 +266,7 @@ class _ScheduleFormSheet extends ConsumerStatefulWidget {
 
 class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
   final _formKey = GlobalKey<FormState>();
+  late final TextEditingController _subjectCtrl;
   late final TextEditingController _titleCtrl;
   late final TextEditingController _descCtrl;
   late final TextEditingController _instructorCtrl;
@@ -277,6 +302,13 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
     final e = widget.existing;
     final defaultSettings =
         ref.read(settingsProvider).value ?? const AppSettings();
+    _category =
+        e?.category ?? widget.initialCategory ?? ScheduleCategory.classSession;
+    final initialSubject = e != null
+        ? (e.subject ??
+              (e.category == ScheduleCategory.classSession ? e.title : ''))
+        : '';
+    _subjectCtrl = TextEditingController(text: initialSubject);
     _titleCtrl = TextEditingController(text: e?.title ?? '');
     _descCtrl = TextEditingController(text: e?.description ?? '');
     _instructorCtrl = TextEditingController(text: e?.instructor ?? '');
@@ -289,7 +321,6 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
     );
     _startMinutes = e?.startMinutes ?? 9 * 60;
     _endMinutes = e?.endMinutes ?? 10 * 60;
-    _category = e?.category ?? ScheduleCategory.classSession;
     _recurrence = _isEditingSingleOccurrence
         ? ScheduleRecurrence.none
         : (e?.recurrence ?? ScheduleRecurrence.none);
@@ -306,6 +337,7 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
 
   @override
   void dispose() {
+    _subjectCtrl.dispose();
     _titleCtrl.dispose();
     _descCtrl.dispose();
     _instructorCtrl.dispose();
@@ -365,11 +397,21 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
 
     setState(() => _isSaving = true);
     try {
+      final isClass = _category == ScheduleCategory.classSession;
+      final normalizedSubject = isClass
+          ? ScheduleLogic.normalizeSubject(_subjectCtrl.text)
+          : null;
+      final rawTitle = _titleCtrl.text.trim();
+      final effectiveTitle = rawTitle.isNotEmpty
+          ? rawTitle
+          : (normalizedSubject ?? '');
+
       final candidate = ScheduleEntry(
         id: _isEditingSingleOccurrence
             ? _uuid.v4()
             : (widget.existing?.id ?? _uuid.v4()),
-        title: _titleCtrl.text.trim(),
+        title: effectiveTitle,
+        subject: normalizedSubject,
         description: _descCtrl.text.trim().isEmpty
             ? null
             : _descCtrl.text.trim(),
@@ -455,7 +497,10 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
   @override
   Widget build(BuildContext context) {
     final settings = ref.watch(settingsProvider).value ?? const AppSettings();
+    final existingClassSubjects = ref.watch(classSubjectsProvider);
     final textTheme = Theme.of(context).textTheme;
+    final neu = NeumorphicTheme.of(context);
+    final isClass = _category == ScheduleCategory.classSession;
 
     return NeumorphicSheetWrapper(
       child: Form(
@@ -474,27 +519,94 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
             ),
             const SizedBox(height: AppSpacing.md),
             NeumorphicFieldBox(
-              child: TextFormField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Subject / Event Title *',
-                ),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Title required' : null,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.sm),
-            NeumorphicFieldBox(
               child: DropdownButtonFormField<ScheduleCategory>(
                 initialValue: _category,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Category'),
+                dropdownColor: neu.surfaceColor,
+                borderRadius: BorderRadius.circular(
+                  NeumorphicSizes.secondaryRadius,
+                ),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: neu.accentColor,
+                ),
+                decoration: const InputDecoration(labelText: 'Schedule Type'),
                 items: [
                   for (final c in ScheduleCategory.values)
                     DropdownMenuItem(value: c, child: Text(c.label)),
                 ],
                 onChanged: (v) {
                   if (v != null) setState(() => _category = v);
+                },
+              ),
+            ),
+            if (isClass) ...[
+              const SizedBox(height: AppSpacing.sm),
+              NeumorphicFieldBox(
+                child: TextFormField(
+                  controller: _subjectCtrl,
+                  textCapitalization: TextCapitalization.words,
+                  decoration: const InputDecoration(
+                    labelText: 'Subject Name *',
+                    hintText: 'e.g., Data Structures',
+                  ),
+                  validator: (v) {
+                    if (_category != ScheduleCategory.classSession) return null;
+                    return ScheduleLogic.normalizeSubject(v) == null
+                        ? 'Subject name required for Class'
+                        : null;
+                  },
+                ),
+              ),
+              if (existingClassSubjects.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.xs),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  clipBehavior: Clip.none,
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    children: [
+                      for (final subject in existingClassSubjects)
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: NeumorphicFilterPill(
+                            label: subject,
+                            isSelected:
+                                ScheduleLogic.canonicalSubjectKey(
+                                  _subjectCtrl.text,
+                                ) ==
+                                subject.toLowerCase(),
+                            showCheckmark: false,
+                            onTap: () =>
+                                setState(() => _subjectCtrl.text = subject),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+            const SizedBox(height: AppSpacing.sm),
+            NeumorphicFieldBox(
+              child: TextFormField(
+                controller: _titleCtrl,
+                decoration: InputDecoration(
+                  labelText: isClass
+                      ? 'Class / Session Title (optional)'
+                      : 'Event Title *',
+                  hintText: isClass
+                      ? 'Defaults to Subject Name if blank'
+                      : null,
+                ),
+                validator: (v) {
+                  if (_category == ScheduleCategory.classSession) {
+                    // When Class subject is provided, session title is optional
+                    // and defaults cleanly to the subject name.
+                    return null;
+                  }
+                  return (v == null || v.trim().isEmpty)
+                      ? 'Title required'
+                      : null;
                 },
               ),
             ),
@@ -570,6 +682,14 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
                 child: DropdownButtonFormField<ScheduleRecurrence>(
                   initialValue: _recurrence,
                   isExpanded: true,
+                  dropdownColor: neu.surfaceColor,
+                  borderRadius: BorderRadius.circular(
+                    NeumorphicSizes.secondaryRadius,
+                  ),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: neu.accentColor,
+                  ),
                   decoration: const InputDecoration(labelText: 'Recurrence'),
                   items: [
                     for (final r in ScheduleRecurrence.values)
@@ -610,6 +730,14 @@ class _ScheduleFormSheetState extends ConsumerState<_ScheduleFormSheet> {
                     ? _reminderMinutes
                     : null,
                 isExpanded: true,
+                dropdownColor: neu.surfaceColor,
+                borderRadius: BorderRadius.circular(
+                  NeumorphicSizes.secondaryRadius,
+                ),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: neu.accentColor,
+                ),
                 decoration: const InputDecoration(labelText: 'Reminder'),
                 items: const [
                   DropdownMenuItem<int?>(value: null, child: Text('None')),

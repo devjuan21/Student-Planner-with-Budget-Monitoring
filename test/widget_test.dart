@@ -57,6 +57,20 @@ class _FakeTaskRepo implements TaskRepository {
 
   @override
   Future<void> deleteById(String id) async => _items.remove(id);
+
+  @override
+  Future<void> renameSubject({
+    required String oldSubject,
+    required String newSubject,
+  }) async {
+    final target = oldSubject.trim().toLowerCase();
+    for (final entry in _items.entries.toList()) {
+      final sub = entry.value.subject?.trim().toLowerCase();
+      if (sub == target) {
+        _items[entry.key] = entry.value.copyWith(subject: newSubject);
+      }
+    }
+  }
 }
 
 class _FakeBudgetRepo implements BudgetRepository {
