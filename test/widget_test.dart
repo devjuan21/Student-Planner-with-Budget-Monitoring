@@ -274,4 +274,50 @@ void main() {
     expect(find.text('Reports'), findsOneWidget);
     expect(find.text('Settings'), findsOneWidget);
   });
+
+  testWidgets(
+    'Schedule screen spans search bar full-width and keeps only card (+) and empty-state Add Schedule across viewports',
+    (tester) async {
+      const viewports = <Size>[
+        Size(320, 640), // Small phone
+        Size(412, 915), // Standard phone
+        Size(852, 480), // Landscape
+        Size(900, 800), // Tablet / wide
+      ];
+
+      for (final size in viewports) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(_buildTestApp());
+        await tester.pumpAndSettle();
+
+        // Navigate to Schedule
+        await tester.tap(find.text('Schedule').last);
+        await tester.pumpAndSettle();
+
+        final searchRect = tester.getRect(
+          find.widgetWithText(TextField, 'Search schedules...'),
+        );
+        // Search box uses full horizontal width (aligned with segmented track)
+        final trackRect = tester.getRect(find.text('Daily'));
+        expect(searchRect.right, greaterThan(trackRect.right));
+
+        // Exactly ONE circular 'Add Schedule' (+) button (on Timetable card),
+        // plus the 'Add Schedule' pill button in the empty state.
+        expect(find.byTooltip('Add Schedule'), findsOneWidget);
+        expect(find.text('Add Schedule'), findsOneWidget);
+
+        // Switch to Weekly mode and verify Weekly Schedule card (+) & empty state remain intact
+        await tester.tap(find.text('Weekly'));
+        await tester.pumpAndSettle();
+        expect(find.byTooltip('Add Schedule'), findsOneWidget);
+        expect(find.text('Add Schedule'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    },
+  );
 }

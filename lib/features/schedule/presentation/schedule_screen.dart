@@ -76,25 +76,10 @@ class _ScheduleScreenState extends ConsumerState<ScheduleScreen> {
 
     return ResponsiveScrollPage(
       children: [
-        // Search + Add action row
-        Row(
-          children: [
-            Expanded(
-              child: NeumorphicSearchField(
-                hintText: 'Search schedules...',
-                onChanged: (v) => setState(() => _searchQuery = v),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            NeumorphicCircleButton(
-              icon: Icons.add_rounded,
-              tooltip: 'Add Schedule',
-              size: NeumorphicSizes.circleActionSm,
-              iconColor: neu.accentColor,
-              onPressed: () =>
-                  showScheduleFormSheet(context, initialDate: selectedDate),
-            ),
-          ],
+        // Full-width search bar aligned with the segmented track and timetable
+        NeumorphicSearchField(
+          hintText: 'Search schedules...',
+          onChanged: (v) => setState(() => _searchQuery = v),
         ),
         const SizedBox(height: AppSpacing.md),
 
