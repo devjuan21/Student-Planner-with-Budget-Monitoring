@@ -313,13 +313,15 @@ class _MonthGrid extends StatelessWidget {
               ),
           ],
         ),
-        const SizedBox(height: 6),
-        for (var r = 0; r < rows; r++)
+        const SizedBox(height: 8),
+        for (var r = 0; r < rows; r++) ...[
+          if (r > 0) const SizedBox(height: 4),
           Row(
             children: [
               for (var c = 0; c < 7; c++)
                 Expanded(
                   child: _buildCell(
+                    context,
                     r * 7 + c - leadingBlanks + 1,
                     daysInMonth,
                     neu,
@@ -329,11 +331,13 @@ class _MonthGrid extends StatelessWidget {
                 ),
             ],
           ),
+        ],
       ],
     );
   }
 
   Widget _buildCell(
+    BuildContext context,
     int dayNum,
     int daysInMonth,
     NeumorphicTheme neu,
@@ -341,7 +345,7 @@ class _MonthGrid extends StatelessWidget {
     TextTheme textTheme,
   ) {
     if (dayNum < 1 || dayNum > daysInMonth) {
-      return const SizedBox(height: 40);
+      return const SizedBox(height: 52);
     }
     final date = DateTime(month.year, month.month, dayNum);
     final isSelected = AppFormatters.isSameDay(date, selectedDate);
@@ -350,91 +354,150 @@ class _MonthGrid extends StatelessWidget {
     final hasTask = tasks.any(
       (t) => t.dueDate != null && AppFormatters.isSameDay(t.dueDate!, date),
     );
+    final hasAnyEvent = hasSchedule || hasTask;
+    final disableAnimations = MediaQuery.disableAnimationsOf(context);
+    final animDuration = disableAnimations
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
 
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () => onSelectDate(date),
-      child: SizedBox(
-        height: 46,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: 36,
-              height: 36,
-              child: isSelected
-                  ? NeumorphicSurface(
-                      pathBuilder: (size) =>
-                          NeumorphicPaths.roundedRect(size: size, radius: 14),
-                      isRecessed: true,
-                      shadowIntensity: 0.72,
-                      fillColor: neu.accentSoftColor,
-                      child: Center(
-                        child: Text(
-                          '$dayNum',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: neu.accentColor,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    )
-                  : isToday
-                  ? NeumorphicSurface(
-                      pathBuilder: (size) =>
-                          NeumorphicPaths.roundedRect(size: size, radius: 14),
-                      shadowIntensity: 0.65,
-                      child: Center(
-                        child: Text(
-                          '$dayNum',
-                          style: textTheme.labelMedium?.copyWith(
-                            color: neu.accentColor,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                    )
-                  : Center(
-                      child: Text(
-                        '$dayNum',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: colorScheme.onSurface,
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
+    final Color circleColor = isSelected
+        ? neu.accentColor
+        : isToday
+        ? neu.accentSoftColor
+        : Colors.transparent;
+
+    final Border? circleBorder = isToday && !isSelected
+        ? Border.all(color: neu.accentColor.withValues(alpha: 0.45), width: 1.0)
+        : null;
+
+    final List<BoxShadow> circleShadows = isSelected
+        ? <BoxShadow>[
+            BoxShadow(
+              color: neu.accentColor.withValues(alpha: 0.30),
+              offset: const Offset(0, 2),
+              blurRadius: 6,
             ),
-            const SizedBox(height: 2),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (hasSchedule)
-                  Container(
-                    width: 4,
-                    height: 4,
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: neu.accentColor,
-                    ),
-                  ),
-                if (hasTask)
-                  Container(
-                    width: 4,
-                    height: 4,
-                    margin: const EdgeInsets.symmetric(horizontal: 1),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colorScheme.onSurface,
-                    ),
-                  ),
-              ],
-            ),
-          ],
+          ]
+        : const <BoxShadow>[];
+
+    final Color textColor = isSelected
+        ? colorScheme.onPrimary
+        : isToday
+        ? neu.accentColor
+        : colorScheme.onSurface;
+
+    final FontWeight fontWeight = isSelected || isToday
+        ? FontWeight.w700
+        : hasAnyEvent
+        ? FontWeight.w600
+        : FontWeight.w500;
+
+    return Semantics(
+      button: true,
+      selected: isSelected,
+      label:
+          '${_monthNamesShort[month.month - 1]} $dayNum, ${month.year}'
+          '${isToday ? ', today' : ''}'
+          '${hasSchedule ? ', has schedule' : ''}'
+          '${hasTask ? ', has task' : ''}',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => onSelectDate(date),
+        child: SizedBox(
+          height: 52,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // Circular date indicator with smooth dusty-rose selection state
+              AnimatedContainer(
+                duration: animDuration,
+                curve: Curves.easeOutCubic,
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: circleColor,
+                  border: circleBorder,
+                  boxShadow: circleShadows,
+                ),
+                alignment: Alignment.center,
+                child: AnimatedDefaultTextStyle(
+                  duration: animDuration,
+                  curve: Curves.easeOutCubic,
+                  style:
+                      (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
+                          .copyWith(
+                            fontSize: 13,
+                            height: 1.0,
+                            color: textColor,
+                            fontWeight: fontWeight,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
+                          ),
+                  child: Text('$dayNum'),
+                ),
+              ),
+              const SizedBox(height: 5),
+              // Subtle slim pill markers separated evenly beneath each date
+              SizedBox(
+                height: 4,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    if (hasSchedule)
+                      AnimatedContainer(
+                        duration: animDuration,
+                        curve: Curves.easeOutCubic,
+                        width: hasTask ? 7 : 12,
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? neu.accentColor
+                              : neu.accentColor.withValues(alpha: 0.62),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                    if (hasSchedule && hasTask) const SizedBox(width: 3),
+                    if (hasTask)
+                      AnimatedContainer(
+                        duration: animDuration,
+                        curve: Curves.easeOutCubic,
+                        width: hasSchedule ? 7 : 12,
+                        height: 3.5,
+                        decoration: BoxDecoration(
+                          color: isSelected
+                              ? colorScheme.onSurface
+                              : colorScheme.onSurfaceVariant.withValues(
+                                  alpha: 0.58,
+                                ),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  static const List<String> _monthNamesShort = <String>[
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
+  ];
 }
 
 class _WeekStrip extends StatelessWidget {

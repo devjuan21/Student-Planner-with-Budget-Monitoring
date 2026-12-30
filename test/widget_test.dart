@@ -320,4 +320,68 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
     },
   );
+
+  testWidgets(
+    'Calendar month grid renders circular dusty-rose selection and responds cleanly across viewports',
+    (tester) async {
+      final scheduleRepo = _FakeScheduleRepo();
+      await scheduleRepo.upsert(
+        ScheduleEntry(
+          id: 'weekly-fri',
+          title: 'Algorithms Lab',
+          subject: 'Algorithms',
+          date: DateTime(2026, 12, 4),
+          startMinutes: 600,
+          endMinutes: 660,
+          category: ScheduleCategory.classSession,
+          recurrence: ScheduleRecurrence.weekly,
+          recurrenceDays: const [DateTime.friday],
+          createdAt: DateTime(2026, 12, 1),
+        ),
+      );
+
+      const viewports = <Size>[
+        Size(320, 640), // Small phone
+        Size(412, 915), // Standard phone
+        Size(852, 480), // Landscape
+        Size(900, 800), // Tablet / wide
+      ];
+
+      for (final size in viewports) {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1.0;
+
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              scheduleRepositoryProvider.overrideWithValue(scheduleRepo),
+              taskRepositoryProvider.overrideWithValue(_FakeTaskRepo()),
+              budgetRepositoryProvider.overrideWithValue(_FakeBudgetRepo()),
+              settingsRepositoryProvider.overrideWithValue(_FakeSettingsRepo()),
+            ],
+            child: const StudentPlannerApp(),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Calendar').last);
+        await tester.pumpAndSettle();
+
+        // Tap date 11 and ensure smooth transition + selection update works
+        await tester.tap(find.text('11').first);
+        await tester.pump(const Duration(milliseconds: 110));
+        await tester.pumpAndSettle();
+        expect(find.text('Algorithms Lab'), findsOneWidget);
+
+        // Tap date 18 and verify selection moves cleanly
+        await tester.tap(find.text('18').first);
+        await tester.pumpAndSettle();
+        expect(find.text('Algorithms Lab'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+    },
+  );
 }
