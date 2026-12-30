@@ -179,7 +179,7 @@ void main() {
     );
 
     testWidgets(
-      'KheyoriBootstrapApp runs startup once after Frame 1, handles failure + retry without MaterialApp crash, and transitions cleanly',
+      'KheyoriBootstrapApp keeps splash visible for minimum 2.5s on fast init, handles failure + retry immediately, and transitions smoothly',
       (tester) async {
         var attempts = 0;
         final completer = Completer<void>();
@@ -195,10 +195,10 @@ void main() {
             },
           ),
         );
-        // Frame 1 renders splash first, then post-frame callback starts loader
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 700));
 
+        // Failure surfaces immediately without waiting 2.5s
         expect(attempts, 1);
         expect(find.byType(KheyoriSplashScreen), findsOneWidget);
         expect(
@@ -206,17 +206,49 @@ void main() {
           findsOneWidget,
         );
 
-        // Retry triggers exactly one new attempt and shows loading state
+        // Retry triggers one new attempt; complete loader immediately (0ms)
         await tester.tap(find.text('Retry'));
         await tester.pump();
         expect(attempts, 2);
-
-        // Completing initialization transitions permanently away from splash
         completer.complete();
         await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
+
+        // Splash MUST still remain visible at 1.0s and 2.2s (< 2.5s minimum)
+        await tester.pump(const Duration(milliseconds: 1000));
+        expect(find.byType(KheyoriSplashScreen), findsOneWidget);
+        expect(find.text('Plan today. Bloom tomorrow.'), findsOneWidget);
+
+        await tester.pump(const Duration(milliseconds: 1200));
+        expect(find.byType(KheyoriSplashScreen), findsOneWidget);
+
+        // After 2.5s minimum + 380ms cross-fade, splash transitions permanently
+        await tester.pump(const Duration(milliseconds: 400));
+        await tester.pump(const Duration(milliseconds: 420));
         expect(find.byType(KheyoriSplashScreen), findsNothing);
         expect(attempts, 2);
+      },
+    );
+
+    testWidgets(
+      'KheyoriBootstrapApp keeps splash visible beyond 2.5s when slow initialization is still running',
+      (tester) async {
+        final slowCompleter = Completer<void>();
+
+        await tester.pumpWidget(
+          KheyoriBootstrapApp(startupLoader: () => slowCompleter.future),
+        );
+        await tester.pump();
+
+        // At 3.0s (> 2.5s), splash remains visible because init is not ready
+        await tester.pump(const Duration(milliseconds: 3000));
+        expect(find.byType(KheyoriSplashScreen), findsOneWidget);
+        expect(find.text('Plan today. Bloom tomorrow.'), findsOneWidget);
+
+        // Once slow initialization finishes, splash cross-fades cleanly away
+        slowCompleter.complete();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 420));
+        expect(find.byType(KheyoriSplashScreen), findsNothing);
       },
     );
 
