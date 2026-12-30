@@ -360,29 +360,7 @@ class _MonthGrid extends StatelessWidget {
         ? Duration.zero
         : const Duration(milliseconds: 220);
 
-    final Color circleColor = isSelected
-        ? neu.accentColor
-        : isToday
-        ? neu.accentSoftColor
-        : Colors.transparent;
-
-    final Border? circleBorder = isToday && !isSelected
-        ? Border.all(color: neu.accentColor.withValues(alpha: 0.45), width: 1.0)
-        : null;
-
-    final List<BoxShadow> circleShadows = isSelected
-        ? <BoxShadow>[
-            BoxShadow(
-              color: neu.accentColor.withValues(alpha: 0.30),
-              offset: const Offset(0, 2),
-              blurRadius: 6,
-            ),
-          ]
-        : const <BoxShadow>[];
-
-    final Color textColor = isSelected
-        ? colorScheme.onPrimary
-        : isToday
+    final Color textColor = isSelected || isToday
         ? neu.accentColor
         : colorScheme.onSurface;
 
@@ -391,6 +369,15 @@ class _MonthGrid extends StatelessWidget {
         : hasAnyEvent
         ? FontWeight.w600
         : FontWeight.w500;
+
+    final TextStyle numeralStyle =
+        (textTheme.labelMedium ?? const TextStyle(fontSize: 13)).copyWith(
+          fontSize: 13,
+          height: 1.0,
+          color: textColor,
+          fontWeight: fontWeight,
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        );
 
     return Semantics(
       button: true,
@@ -408,34 +395,44 @@ class _MonthGrid extends StatelessWidget {
           child: Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              // Circular date indicator with smooth dusty-rose selection state
-              AnimatedContainer(
-                duration: animDuration,
-                curve: Curves.easeOutCubic,
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: circleColor,
-                  border: circleBorder,
-                  boxShadow: circleShadows,
-                ),
-                alignment: Alignment.center,
-                child: AnimatedDefaultTextStyle(
+              // Soft recessed (selected) / raised (today) Neumorphic squircle
+              SizedBox(
+                width: 38,
+                height: 38,
+                child: AnimatedSwitcher(
                   duration: animDuration,
-                  curve: Curves.easeOutCubic,
-                  style:
-                      (textTheme.labelMedium ?? const TextStyle(fontSize: 13))
-                          .copyWith(
-                            fontSize: 13,
-                            height: 1.0,
-                            color: textColor,
-                            fontWeight: fontWeight,
-                            fontFeatures: const <FontFeature>[
-                              FontFeature.tabularFigures(),
-                            ],
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
+                  child: isSelected
+                      ? NeumorphicSurface(
+                          key: const ValueKey<String>('selected'),
+                          pathBuilder: (size) => NeumorphicPaths.roundedRect(
+                            size: size,
+                            radius: 14,
                           ),
-                  child: Text('$dayNum'),
+                          isRecessed: true,
+                          shadowIntensity: 0.72,
+                          fillColor: neu.accentSoftColor,
+                          child: Center(
+                            child: Text('$dayNum', style: numeralStyle),
+                          ),
+                        )
+                      : isToday
+                      ? NeumorphicSurface(
+                          key: const ValueKey<String>('today'),
+                          pathBuilder: (size) => NeumorphicPaths.roundedRect(
+                            size: size,
+                            radius: 14,
+                          ),
+                          shadowIntensity: 0.65,
+                          child: Center(
+                            child: Text('$dayNum', style: numeralStyle),
+                          ),
+                        )
+                      : Center(
+                          key: const ValueKey<String>('default'),
+                          child: Text('$dayNum', style: numeralStyle),
+                        ),
                 ),
               ),
               const SizedBox(height: 5),
